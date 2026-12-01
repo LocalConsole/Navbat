@@ -27,3 +27,9 @@ crons = ["*/5 * * * *"]  # reminders an hour before a visit; connects the webhoo
 
 [observability]
 enabled = true
+
+# the ad banner (src/promo.js) is bundled as bytes
+[[rules]]
+type = "Data"
+globs = ["**/*.jpg"]
+fallthrough = true

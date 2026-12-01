@@ -7,6 +7,8 @@ import { daily } from "./admin.js";
 import { log } from "./log.js";
 import { handleApi } from "./api.js";
 import APP from "./app.html";
+import PROMO from "../assets/promo.jpg";
+import PROMO_THUMB from "../assets/promo-thumb.jpg";
 
 const PRIVACY = `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Navbat — политика конфиденциальности</title>
@@ -62,6 +64,8 @@ export default {
       try { return await handleApi(req, env, ctx); }
       catch (e) { await log(env, "error", "api " + url.pathname, (e && e.stack) || String(e)); return json({ ok: false, error: "server" }, 500); }
     }
+    if (url.pathname === "/promo.jpg" || url.pathname === "/promo-thumb.jpg")
+      return new Response(url.pathname === "/promo.jpg" ? PROMO : PROMO_THUMB, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=86400" } });
     if (url.pathname === "/app" || url.pathname === "/app/") return new Response(APP, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" } });
     if (url.pathname === "/") {
       const hook = await ensureWebhook(env, url.origin).catch(e => "error: " + e);

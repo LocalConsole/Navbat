@@ -8,6 +8,7 @@ import { parseIntent, parseService, parseStep, parseVenueFree, normPhone } from 
 import { log } from "./log.js";
 import { groupMessage, toAdmin, userRef } from "./admin.js";
 import { settingsCallback, settingsText, settingsScreen, schedLabel } from "./settings.js";
+import { inlineAd, sendPromo } from "./promo.js";
 
 const SEEN = new Set();   // update ids already handled in this isolate (Telegram retries on slow answers)
 const tzOf = env => +(env.DEFAULT_TZ ?? 300) || 0;
@@ -16,6 +17,7 @@ const parseState = u => { try { return u.state ? JSON.parse(u.state) : null; } c
 export async function handleUpdate(env, upd) {
   if (SEEN.has(upd.update_id)) return;
   SEEN.add(upd.update_id); if (SEEN.size > 500) SEEN.delete(SEEN.values().next().value);
+  if (upd.inline_query) return inlineAd(env, upd.inline_query).catch(e => log(env, "error", "inline", String(e)));
   const from = upd.message?.from || upd.callback_query?.from;
   if (!from || from.is_bot) return;
   if (upd.message && upd.message.chat.type !== "private") {   // groups: only the owner's admin chat
@@ -78,6 +80,7 @@ async function onMessage(env, u, m) {
     return startParam(env, u, p);
   }
   if (text === "/cancel") return mainMenu(env, u, t(u.lang, "cancelled"));
+  if (text === "/promo") return sendPromo(env, u.id);
   if (text === "/delete_my_data") {
     for (const b of await db.userBookings(env, u.id)) {
       if (b.starts_at > Date.now() && await db.cancelBooking(env, b.id, "cancelled_client")) {
@@ -778,7 +781,7 @@ export async function reminders(env) {
 // ---------- webhook setup: commands and descriptions in both languages
 export async function setupBot(env, url) {
   const out = {};
-  out.webhook = await tg(env, "setWebhook", { url, secret_token: env.WEBHOOK_SECRET, allowed_updates: ["message", "callback_query"], drop_pending_updates: false });
+  out.webhook = await tg(env, "setWebhook", { url, secret_token: env.WEBHOOK_SECRET, allowed_updates: ["message", "callback_query", "inline_query"], drop_pending_updates: false });
   for (const lang of ["ru", "uz"]) {
     const T = tx(lang);
     const commands = [
