@@ -1,0 +1,20 @@
+{
+  "name": "navbat-bot",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --local --test-scheduled",
+    "test": "node --test test/unit.test.mjs",
+    "db:local": "wrangler d1 execute navbat-bot --local --file=schema.sql",
+    "db:remote": "wrangler d1 execute navbat-bot --remote --file=schema.sql",
+    "token": "wrangler secret put BOT_TOKEN",
+    "deploy": "wrangler deploy",
+    "logs": "wrangler tail"
+  },
+  "devDependencies": {
+    "wrangler": "^4.164.0"
+  },
+  "dependencies": {
+    "qrcode-generator": "^1.4.4"
+  }
+}

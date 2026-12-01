@@ -1,0 +1,798 @@
+// Telegram update handling: client booking flow, owner panel, venue registration.
+import { send, show, answer, ik, btn, link, reply, chunk, esc, botUsername, tg, tgFile } from "./tg.js";
+import { qrPng } from "./qr.js";
+import { t, tx, CATS, CAT_ICON } from "./texts.js";
+import * as db from "./db.js";
+import { localNow, addDays, weekday, isDate, openDays, freeSlots, fmtMin, fmtDate, parseHours, daysLabel } from "./time.js";
+import { parseIntent, parseService, parseStep, parseVenueFree, normPhone } from "./ai.js";
+import { log } from "./log.js";
+import { groupMessage, toAdmin, userRef } from "./admin.js";
+import { settingsCallback, settingsText, settingsScreen, schedLabel } from "./settings.js";
+
+const SEEN = new Set();   // update ids already handled in this isolate (Telegram retries on slow answers)
+const tzOf = env => +(env.DEFAULT_TZ ?? 300) || 0;
+const parseState = u => { try { return u.state ? JSON.parse(u.state) : null; } catch { return null; } };
+
+export async function handleUpdate(env, upd) {
+  if (SEEN.has(upd.update_id)) return;
+  SEEN.add(upd.update_id); if (SEEN.size > 500) SEEN.delete(SEEN.values().next().value);
+  const from = upd.message?.from || upd.callback_query?.from;
+  if (!from || from.is_bot) return;
+  if (upd.message && upd.message.chat.type !== "private") {   // groups: only the owner's admin chat
+    if (["group", "supergroup"].includes(upd.message.chat.type)) await groupMessage(env, upd.message).catch(e => log(env, "error", "group", String(e)));
+    return;
+  }
+  if (upd.callback_query && upd.callback_query.message?.chat?.type && upd.callback_query.message.chat.type !== "private") return;
+  let u;
+  try {
+    const start = upd.message?.text?.match(/^\/start(?:\s+(\S+))?/);
+    u = await db.upsertUser(env, from, start?.[1] || null);
+    const m = upd.message, q = upd.callback_query;
+    await db.logMessage(env, from.id, m ? m.message_id : q.message?.message_id,
+      q ? "button" : m.text != null ? "text" : m.contact ? "contact" : "other",
+      q ? q.data : m.text ?? (m.contact ? m.contact.phone_number : Object.keys(m).find(k => !["message_id", "from", "chat", "date"].includes(k))));
+    if (upd.callback_query) await onCallback(env, u, upd.callback_query);
+    else await onMessage(env, u, upd.message);
+  } catch (e) {
+    await log(env, "error", "update", (e && e.stack) || String(e));
+    const chat = upd.message?.chat.id || upd.callback_query?.message?.chat.id;
+    if (upd.callback_query) await answer(env, upd.callback_query.id);
+    if (chat) await send(env, chat, t(u?.lang, "error"), menuKb(u?.lang));
+  }
+}
+
+// ---------- keyboards & small screens
+const menuKb = lang => { const T = tx(lang); return reply([[T.menuFind, T.menuMy], [T.menuVenue, T.menuHelp], [T.menuLang]]); };
+const MENU = {};
+for (const lang of ["ru", "uz"]) { const T = tx(lang); Object.assign(MENU, { [T.menuFind]: "find", [T.menuMy]: "my", [T.menuVenue]: "venue", [T.menuHelp]: "help", [T.menuLang]: "lang" }); }
+
+const hoursLabel = v => `${fmtMin(v.open_min)}–${fmtMin(v.close_min)}`;
+const offLabel = (lang, v) => daysLabel(v.days_off, tx(lang).wd);
+const catLabel = (lang, c) => `${CAT_ICON[c] || "✨"} ${tx(lang).cat[c] || tx(lang).cat.other}`;
+function dayLabel(lang, date, today) {
+  const T = tx(lang);
+  if (date === today) return `${T.today} ${fmtDate(date)}`;
+  if (date === addDays(today, 1)) return `${T.tomorrow} ${fmtDate(date)}`;
+  return `${T.wd[weekday(date)]} ${fmtDate(date)}`;
+}
+const who = (name, username, phone, uid) =>
+  `<a href="tg://user?id=${uid}">${esc(name || "—")}</a>` + (username ? ` @${esc(username)}` : "") + (phone ? ` · ${esc(phone)}` : "");
+const venueLink = async (env, v) => `https://t.me/${await botUsername(env)}?start=v${v.id}`;
+
+async function mainMenu(env, u, text) { await db.setState(env, u.id, null); await send(env, u.id, text || t(u.lang, "mainMenu"), menuKb(u.lang)); }
+
+// ---------- messages
+async function onMessage(env, u, m) {
+  const text = (m.text || "").trim();
+  const st = parseState(u);
+
+  if (text.startsWith("/start")) {
+    await db.setState(env, u.id, null);
+    const p = text.split(/\s+/)[1] || "";
+    if (!u.lang_set) {
+      if (p) await db.setState(env, u.id, { s: "after_lang", p });
+      return send(env, u.id, t("ru", "chooseLang"), ik([[btn("🇺🇿 O'zbekcha", "L:uz"), btn("🇷🇺 Русский", "L:ru")]]));
+    }
+    return startParam(env, u, p);
+  }
+  if (text === "/cancel") return mainMenu(env, u, t(u.lang, "cancelled"));
+  if (text === "/delete_my_data") {
+    for (const b of await db.userBookings(env, u.id)) {
+      if (b.starts_at > Date.now() && await db.cancelBooking(env, b.id, "cancelled_client")) {
+        const owner = await db.getUser(env, b.owner_id);
+        await send(env, b.owner_id, t(owner?.lang, "clientCancelled", { name: b.venue }, b.service, fmtDate(b.date), fmtMin(b.start_min), esc(u.name)));
+      }
+    }
+    await db.forgetUser(env, u.id);
+    return send(env, u.id, t(u.lang, "dataDeleted"), menuKb(u.lang));
+  }
+  if (text === "/help") return send(env, u.id, t(u.lang, "help"), menuKb(u.lang));
+  if (text === "/my") return myBookings(env, u);
+  if (text === "/venue") return venueHome(env, u);
+  if (text === "/lang") return send(env, u.id, t(u.lang, "chooseLang"), ik([[btn("🇺🇿 O'zbekcha", "L:uz"), btn("🇷🇺 Русский", "L:ru")]]));
+  if (!u.lang_set && !st) return send(env, u.id, t("ru", "chooseLang"), ik([[btn("🇺🇿 O'zbekcha", "L:uz"), btn("🇷🇺 Русский", "L:ru")]]));
+
+  const action = MENU[text];
+  if (action) {
+    await db.setState(env, u.id, null);
+    if (action === "find") return pickCategory(env, u);
+    if (action === "my") return myBookings(env, u);
+    if (action === "venue") return venueHome(env, u);
+    if (action === "help") return send(env, u.id, t(u.lang, "help"), menuKb(u.lang));
+    if (action === "lang") return send(env, u.id, t(u.lang, "chooseLang"), ik([[btn("🇺🇿 O'zbekcha", "L:uz"), btn("🇷🇺 Русский", "L:ru")]]));
+  }
+
+  if (st?.s === "phone") return phoneStep(env, u, st, m);
+  if (st?.s === "reg") return regText(env, u, st, m);
+  if (st?.s === "edit_hours") return editHoursText(env, u, st, text);
+  if (st?.s === "svc_add") return svcAddText(env, u, st, text);
+  if (st?.s === "set_logo") {
+    const v = await ownedVenue(env, u, st.vid);
+    const f = photoId(m);
+    if (!v) { await db.setState(env, u.id, null); return mainMenu(env, u); }
+    if (!f) return send(env, u.id, t(u.lang, "needPhoto"));
+    await db.updateVenue(env, v.id, { photo: f });
+    await db.setState(env, u.id, null);
+    return settingsScreen(env, u, null, v.id, t(u.lang, "logoSaved"));
+  }
+  if (await settingsText(env, u, st, text)) return;
+
+  if (!text) return send(env, u.id, t(u.lang, "unknown"), menuKb(u.lang));
+  if (text.startsWith("/")) return send(env, u.id, t(u.lang, "help"), menuKb(u.lang));
+  return freeSearch(env, u, text);
+}
+
+async function startParam(env, u, p) {
+  const vm = p.match(/^v(\d+)$/);
+  if (vm) {
+    await send(env, u.id, t(u.lang, "welcome", u.name), menuKb(u.lang));
+    return venueCard(env, u, +vm[1]);
+  }
+  return send(env, u.id, t(u.lang, "welcome", u.name), menuKb(u.lang));
+}
+
+// ---------- client: find
+async function pickCategory(env, u, msgId) {
+  const rows = chunk(CATS.map(c => btn(catLabel(u.lang, c), "C:" + c)), 2);
+  return show(env, u.id, msgId, t(u.lang, "pickCat"), ik(rows));
+}
+
+async function venueList(env, u, msgId, venues, title, hint = "") {
+  const rows = venues.map(v => [btn(`${CAT_ICON[v.category] || "✨"} ${v.name}${v.city ? " · " + v.city : ""}`.slice(0, 60), `V:${v.id}${hint}`)]);
+  rows.push([btn(t(u.lang, "back"), "cats")]);
+  return show(env, u.id, msgId, title, ik(rows));
+}
+
+async function freeSearch(env, u, text) {
+  const today = localNow(tzOf(env)).date;
+  const words = text.toLowerCase().replace(/[^\p{L}\p{N}' ]+/gu, " ").split(/\s+/);
+  // 1) the text is a venue name
+  let venues = await db.searchVenues(env, words);
+  let hint = "";
+  if (!venues.length) {
+    // 2) rules, then AI: category / date / time
+    const it = await parseIntent(env, text, today);
+    if (it.date && it.date >= today) hint = `:${it.date}` + (it.time ? `:${it.time.replace(":", "")}` : "");
+    else if (it.time) hint = `:${today}:${it.time.replace(":", "")}`;
+    if (it.words.length) venues = await db.searchVenues(env, it.words, it.category);
+    if (!venues.length && it.category) venues = await db.venuesByCat(env, it.category, 20);
+  }
+  if (!venues.length) {
+    const rows = chunk(CATS.map(c => btn(catLabel(u.lang, c), "C:" + c)), 2);
+    return send(env, u.id, t(u.lang, "notFound"), ik(rows));
+  }
+  return venueList(env, u, null, venues.slice(0, 20), t(u.lang, "found"), hint);
+}
+
+async function venueCard(env, u, vid, msgId, hint = "") {
+  const v = await db.getVenue(env, vid);
+  if (!v) return show(env, u.id, msgId, t(u.lang, "notFound"), ik(chunk(CATS.map(c => btn(catLabel(u.lang, c), "C:" + c)), 2)));
+  const card = t(u.lang, "venueCard", v, CAT_ICON[v.category] || "✨", schedLabel(u.lang, v), "") + (v.description ? `\n\n<i>${esc(v.description)}</i>` : "");
+  if (!v.active) return show(env, u.id, msgId, card + "\n\n" + t(u.lang, "venueOff"), ik([[btn(t(u.lang, "back"), "cats")]]));
+  const svcs = await db.services(env, vid);
+  if (!svcs.length) return show(env, u.id, msgId, card + "\n\n" + t(u.lang, "noServices"), ik([[btn(t(u.lang, "back"), "cats")]]));
+  const rows = svcs.map(s => [btn(t(u.lang, "svc", s), `S:${s.id}${hint}`)]);
+  rows.push([btn(t(u.lang, "back"), "cats")]);
+  // with a logo: the card is a photo with a caption (a photo message can't be edited into text, so it is a new message)
+  if (v.photo) {
+    const r = await tg(env, "sendPhoto", { chat_id: u.id, photo: v.photo, caption: (card + "\n\n" + t(u.lang, "pickService")).slice(0, 1024), parse_mode: "HTML", reply_markup: ik(rows) }, { quiet: true });
+    if (r.ok) { if (msgId) await tg(env, "deleteMessage", { chat_id: u.id, message_id: msgId }, { quiet: true }); return r; }
+  }
+  return show(env, u.id, msgId, card + "\n\n" + t(u.lang, "pickService"), ik(rows));
+}
+
+// loads service + venue and checks that booking is possible
+async function svcVenue(env, sid) {
+  const s = await db.getService(env, sid);
+  if (!s || !s.active) return {};
+  const v = await db.getVenue(env, s.venue_id);
+  if (!v || !v.active) return {};
+  return { s, v };
+}
+
+async function pickDay(env, u, msgId, sid) {
+  const { s, v } = await svcVenue(env, sid);
+  if (!s) return show(env, u.id, msgId, t(u.lang, "venueOff"), ik([[btn(t(u.lang, "back"), "cats")]]));
+  const today = localNow(v.tz).date;
+  const days = openDays(v);
+  const rows = chunk(days.map(d => btn(dayLabel(u.lang, d, today), `D:${s.id}:${d}`)), 3);
+  rows.push([btn(t(u.lang, "back"), "V:" + v.id)]);
+  return show(env, u.id, msgId, t(u.lang, "pickDay", s), ik(rows));
+}
+
+async function pickTime(env, u, msgId, sid, date, want = null) {
+  const { s, v } = await svcVenue(env, sid);
+  if (!s) return show(env, u.id, msgId, t(u.lang, "venueOff"), ik([[btn(t(u.lang, "back"), "cats")]]));
+  if (!isDate(date) || !openDays(v).includes(date)) return pickDay(env, u, msgId, sid);
+  const slots = freeSlots(v, s.duration, date, await db.dayBookings(env, v.id, date));
+  const today = localNow(v.tz).date;
+  const day = dayLabel(u.lang, date, today);
+  if (!slots.length) return show(env, u.id, msgId, `<b>${esc(s.name)}</b>, ${day}\n\n${t(u.lang, "noTime")}`, ik([[btn(t(u.lang, "otherDay"), "S:" + s.id)]]));
+  // the slot closest to the asked time gets a 👉
+  let near = -1;
+  if (want != null) near = slots.reduce((best, x) => Math.abs(x - want) < Math.abs(best - want) ? x : best, slots[0]);
+  const rows = chunk(slots.slice(0, 60).map(m => btn((m === near ? "👉 " : "") + fmtMin(m), `T:${s.id}:${date}:${m}`)), 4);
+  rows.push([btn(t(u.lang, "otherDay"), "S:" + s.id)]);
+  return show(env, u.id, msgId, t(u.lang, "pickTime", s, day), ik(rows));
+}
+
+async function confirmScreen(env, u, msgId, sid, date, min) {
+  if (!Number.isInteger(min) || min < 0 || min >= 1440 || !isDate(date)) return pickDay(env, u, msgId, sid);
+  const { s, v } = await svcVenue(env, sid);
+  if (!s) return show(env, u.id, msgId, t(u.lang, "venueOff"), ik([[btn(t(u.lang, "back"), "cats")]]));
+  const day = dayLabel(u.lang, date, localNow(v.tz).date);
+  return show(env, u.id, msgId, t(u.lang, "confirm", v, s, day, fmtMin(min)),
+    ik([[btn(t(u.lang, "yes"), `B:${s.id}:${date}:${min}`)], [btn(t(u.lang, "back"), `D:${s.id}:${date}`)]]));
+}
+
+async function bookPressed(env, u, msgId, sid, date, min) {
+  if (u.phone == null) {   // never asked yet: ask once, then book
+    await db.setState(env, u.id, { s: "phone", b: { sid, date, min } });
+    if (msgId) await tg(env, "editMessageReplyMarkup", { chat_id: u.id, message_id: msgId, reply_markup: { inline_keyboard: [] } }, { quiet: true });
+    return send(env, u.id, t(u.lang, "askPhone"),
+      { keyboard: [[{ text: t(u.lang, "sharePhone"), request_contact: true }], [{ text: t(u.lang, "skip") }]], resize_keyboard: true, one_time_keyboard: true });
+  }
+  return doBook(env, u, msgId, sid, date, min);
+}
+
+async function phoneStep(env, u, st, m) {
+  let phone = "";
+  if (m.contact && (!m.contact.user_id || m.contact.user_id === u.id)) phone = String(m.contact.phone_number || "").slice(0, 20);
+  else if (m.text && m.text !== t(u.lang, "skip") && /^[+\d][\d\s()\-]{6,18}$/.test(m.text.trim())) phone = m.text.trim();
+  else if (m.text !== t(u.lang, "skip")) {
+    return send(env, u.id, t(u.lang, "askPhone"),
+      { keyboard: [[{ text: t(u.lang, "sharePhone"), request_contact: true }], [{ text: t(u.lang, "skip") }]], resize_keyboard: true, one_time_keyboard: true });
+  }
+  await db.setPhone(env, u.id, phone);   // "" = skipped, don't ask again
+  await db.setState(env, u.id, null);
+  u.phone = phone;
+  const { sid, date, min } = st.b || {};
+  return doBook(env, u, null, sid, date, min);
+}
+
+async function doBook(env, u, msgId, sid, date, min) {
+  const { s, v } = await svcVenue(env, sid);
+  if (!s) return show(env, u.id, msgId, t(u.lang, "venueOff"), menuKb(u.lang));
+  // the slot must still be free and in the future (the screen may be old)
+  const slots = isDate(date) && openDays(v).includes(date) ? freeSlots(v, s.duration, date, await db.dayBookings(env, v.id, date)) : [];
+  let r = slots.includes(+min) ? await db.book(env, { venue: v, service: s, uid: u.id, date, start: +min, name: u.name, phone: u.phone }) : "taken";
+  if (r === "mine") return send(env, u.id, t(u.lang, "alreadyBooked"), menuKb(u.lang));
+  if (r === "limit") return send(env, u.id, t(u.lang, "tooMany"), menuKb(u.lang));
+  if (r === "taken") {
+    await send(env, u.id, t(u.lang, "slotTaken"), menuKb(u.lang));
+    return pickTime(env, u, null, sid, date);
+  }
+  const day = dayLabel(u.lang, date, localNow(v.tz).date);
+  if (msgId) await show(env, u.id, msgId, t(u.lang, "booked", v, s, day, fmtMin(+min)), null);
+  else await send(env, u.id, t(u.lang, "booked", v, s, day, fmtMin(+min)), menuKb(u.lang));
+  // tell the owner, in the owner's language
+  const owner = await db.getUser(env, v.owner_id);
+  const ol = owner?.lang || "ru";
+  await send(env, v.owner_id, t(ol, "newBooking", v, s, dayLabel(ol, date, localNow(v.tz).date), fmtMin(+min), who(u.name, u.username, u.phone, u.id)),
+    ik([[btn(t(ol, "ownerCancelBtn", fmtMin(+min)), "OX:" + r)]]));
+  await toAdmin(env, `📅 <b>Новая запись</b> #${r}\n🏪 ${esc(v.name)} — ${esc(s.name)}\n🕘 ${fmtDate(date)}, ${fmtMin(+min)}\n👤 ${userRef(u.name, u.username, u.id)}`);
+}
+
+// ---------- client: my bookings
+async function myBookings(env, u, msgId) {
+  const list = await db.userBookings(env, u.id);
+  if (!list.length) return show(env, u.id, msgId, t(u.lang, "noBookings"), null);
+  const lines = [], rows = [];
+  for (const b of list) {
+    const day = dayLabel(u.lang, b.date, localNow(b.tz).date);
+    b.time = fmtMin(b.start_min);
+    lines.push(t(u.lang, "bookingLine", b, day));
+    if (b.starts_at > Date.now()) rows.push([btn(t(u.lang, "cancelBtn", fmtDate(b.date), b.time), "X:" + b.id)]);
+  }
+  return show(env, u.id, msgId, t(u.lang, "myBookings") + "\n\n" + lines.join("\n"), ik(rows));
+}
+
+async function clientCancel(env, u, msgId, bid, sure) {
+  const b = await db.getBooking(env, bid);
+  if (!b || b.user_id !== u.id || b.status !== "active" || b.starts_at <= Date.now()) return myBookings(env, u, msgId);
+  if (!sure) return show(env, u.id, msgId, t(u.lang, "cancelAsk") + "\n\n" + t(u.lang, "bookingLine", { ...b, time: fmtMin(b.start_min) }, fmtDate(b.date)),
+    ik([[btn(t(u.lang, "cancelYes"), "XY:" + b.id), btn(t(u.lang, "cancelNo"), "my")]]));
+  if (await db.cancelBooking(env, b.id, "cancelled_client")) {
+    const owner = await db.getUser(env, b.owner_id);
+    await send(env, b.owner_id, t(owner?.lang, "clientCancelled", { name: b.venue }, b.service, fmtDate(b.date), fmtMin(b.start_min), who(u.name, u.username, u.phone, u.id)));
+  }
+  await show(env, u.id, msgId, t(u.lang, "cancelDone"), null);
+  return myBookings(env, u);
+}
+
+// ---------- owner
+async function ownedVenue(env, u, vid) {
+  const v = await db.getVenue(env, vid);
+  return v && v.owner_id === u.id ? v : null;
+}
+
+async function venueHome(env, u, msgId) {
+  const vs = await db.ownerVenues(env, u.id);
+  if (!vs.length) return show(env, u.id, msgId, t(u.lang, "noVenue"), ik([[btn(t(u.lang, "addVenue"), "new")]]));
+  if (vs.length === 1) return panel(env, u, msgId, vs[0].id);
+  const rows = [];
+  for (const v of vs) {
+    const n = await db.countDay(env, v.id, localNow(v.tz).date);
+    rows.push([btn(`${CAT_ICON[v.category] || "✨"} ${v.name}${v.active ? "" : " ⏸"} · 📅 ${n}`.slice(0, 60), "P:" + v.id)]);
+  }
+  if (vs.length < 5) rows.push([btn(t(u.lang, "pNew"), "new")]);
+  return show(env, u.id, msgId, t(u.lang, "myVenues"), ik(rows));
+}
+
+async function panel(env, u, msgId, vid) {
+  const v = await ownedVenue(env, u, vid);
+  if (!v) return show(env, u.id, msgId, t(u.lang, "notOwner"), null);
+  const T = tx(u.lang), today = localNow(v.tz).date;
+  const n = await db.countDay(env, v.id, today);
+  const rows = [
+    [btn(T.pToday, `PD:${v.id}:${today}`), btn(T.pTomorrow, `PD:${v.id}:${addDays(today, 1)}`)],
+    [btn(T.pServices, "PS:" + v.id), btn(T.pSettings, "G:" + v.id)],
+    [btn(T.pLink, "PL:" + v.id), btn(T.pQr, "PQ:" + v.id)],
+    [btn(v.active ? T.pPause : T.pResume, "PP:" + v.id)],
+  ];
+  const all = await db.ownerVenues(env, u.id);
+  if (all.length > 1) rows.push([btn(T.pAll, "PV")]);
+  else if (all.length < 5) rows.push([btn(T.pNew, "new")]);
+  return show(env, u.id, msgId, t(u.lang, "panel", v, catLabel(u.lang, v.category), schedLabel(u.lang, v), "", n), ik(rows));
+}
+
+async function ownerDay(env, u, msgId, vid, date) {
+  const v = await ownedVenue(env, u, vid);
+  if (!v || !isDate(date)) return venueHome(env, u, msgId);
+  const list = await db.venueDay(env, v.id, date);
+  const day = dayLabel(u.lang, date, localNow(v.tz).date);
+  const back = [btn(t(u.lang, "back"), "P:" + v.id)];
+  const nav = [btn("◀️", `PD:${v.id}:${addDays(date, -1)}`), btn("▶️", `PD:${v.id}:${addDays(date, 1)}`)];
+  if (!list.length) return show(env, u.id, msgId, t(u.lang, "dayEmpty", day), ik([nav, back]));
+  const lines = list.map(b => t(u.lang, "dayLine", { time: fmtMin(b.start_min), service: b.service, who: who(b.client_name, null, b.client_phone, b.user_id) }));
+  const rows = list.filter(b => b.starts_at > Date.now()).slice(0, 20).map(b => [btn(t(u.lang, "ownerCancelBtn", fmtMin(b.start_min)), "OX:" + b.id)]);
+  return show(env, u.id, msgId, t(u.lang, "dayList", day) + "\n\n" + lines.join("\n"), ik([...rows, nav, back]));
+}
+
+async function ownerCancel(env, u, msgId, bid, sure) {
+  const b = await db.getBooking(env, bid);
+  if (!b || b.owner_id !== u.id) return show(env, u.id, msgId, t(u.lang, "notOwner"), null);
+  if (b.status !== "active") return show(env, u.id, msgId, t(u.lang, "cancelDone"), ik([[btn(t(u.lang, "back"), `PD:${b.venue_id}:${b.date}`)]]));
+  if (!sure) return show(env, u.id, msgId, t(u.lang, "cancelAsk") + `\n\n📅 ${fmtDate(b.date)}, <b>${fmtMin(b.start_min)}</b> — ${esc(b.service)}\n👤 ${who(b.client_name, null, b.client_phone, b.user_id)}`,
+    ik([[btn(t(u.lang, "cancelYes"), "OXY:" + b.id), btn(t(u.lang, "cancelNo"), `PD:${b.venue_id}:${b.date}`)]]));
+  if (await db.cancelBooking(env, b.id, "cancelled_venue")) {
+    const c = await db.getUser(env, b.user_id);
+    await send(env, b.user_id, t(c?.lang, "venueCancelled", { name: b.venue }, b.service, fmtDate(b.date), fmtMin(b.start_min)));
+  }
+  return ownerDay(env, u, msgId, b.venue_id, b.date);
+}
+
+async function servicesScreen(env, u, msgId, vid, note = "") {
+  const v = await ownedVenue(env, u, vid);
+  if (!v) return venueHome(env, u, msgId);
+  const svcs = await db.services(env, v.id);
+  const rows = svcs.map(s => [btn("🗑 " + t(u.lang, "svc", s), "SD:" + s.id)]);
+  rows.push([btn(t(u.lang, "svcAdd"), "SA:" + v.id)], [btn(t(u.lang, "back"), "P:" + v.id)]);
+  return show(env, u.id, msgId, (note ? note + "\n\n" : "") + t(u.lang, "services") + (svcs.length ? "" : "\n\n" + t(u.lang, "needSvc")), ik(rows));
+}
+
+async function svcAddText(env, u, st, text) {
+  const v = await ownedVenue(env, u, st.vid);
+  if (!v) return mainMenu(env, u);
+  const s = await parseService(env, text);
+  if (!s) return send(env, u.id, t(u.lang, "badSvc"));
+  const svcs = await db.services(env, v.id);
+  if (svcs.length >= 30) return mainMenu(env, u);
+  await db.addService(env, v.id, s);
+  await db.setState(env, u.id, null);
+  return servicesScreen(env, u, null, v.id, t(u.lang, "svcAdded", s));
+}
+
+const HOURS = [[540, 1080], [600, 1200], [540, 1260], [600, 1320], [480, 1320], [0, 1440]];
+const hoursKb = (lang, prefix) => ik([...chunk(HOURS.map(([a, b]) => btn(`${fmtMin(a)}–${fmtMin(b)}`, `${prefix}:${a}-${b}`)), 2), [btn(t(lang, "ownHours"), prefix + ":own")]]);
+function daysKb(lang, off, prefix) {
+  const T = tx(lang);
+  const rows = chunk([1, 2, 3, 4, 5, 6, 0].map(d => btn((String(off).includes(String(d)) ? "🚫 " : "✅ ") + T.wd[d], `${prefix}:${d}`)), 4);
+  rows.push([btn(T.done, prefix + ":ok")]);
+  return ik(rows);
+}
+// hour buttons carry minutes: "540-1080"
+const minRange = s => { const [a, b] = String(s).split("-").map(Number); return Number.isInteger(a) && Number.isInteger(b) && a >= 0 && a < b && b <= 1440 ? [a, b] : null; };
+const toggleDay =(off, d) => String(off).includes(d) ? String(off).replace(d, "") : String(off) + d;
+
+async function editHoursText(env, u, st, text) {
+  const h = parseHours(text);
+  if (!h) return send(env, u.id, t(u.lang, "badHours"));
+  await db.updateVenue(env, st.vid, { open_min: h[0], close_min: h[1] });
+  await db.setState(env, u.id, null);
+  await send(env, u.id, t(u.lang, "saved"), menuKb(u.lang));
+  return panel(env, u, null, st.vid);
+}
+
+// ---------- registration: name → category → city/address → phone → hours → days off → services
+// Two ways: one free-text message the AI parses, or 7 short steps. Free text fills what it can,
+// the missing fields are asked as steps. Every step also understands free answers (rules, then AI).
+// After the venue exists: services → description → logo (both optional) → link.
+const aiOn = env => !env.AI_OFF && !!(env.AI || env.AI_KEY || env.GROQ_KEY);
+
+async function regStart(env, u, msgId) {
+  const vs = await db.ownerVenues(env, u.id);
+  if (vs.length >= 5) return show(env, u.id, msgId, t(u.lang, "maxVenues"), null);
+  if (msgId) await show(env, u.id, msgId, t(u.lang, "addVenue"), null);
+  if (!aiOn(env)) return regSteps(env, u);
+  await db.setState(env, u.id, { s: "reg", step: "how", d: {} });
+  return send(env, u.id, t(u.lang, "regHow"), ik([[btn(t(u.lang, "regFreeBtn"), "RF")], [btn(t(u.lang, "regStepsBtn"), "RS")]]));
+}
+async function regSteps(env, u) {
+  await db.setState(env, u.id, { s: "reg", step: "name", d: {} });
+  return send(env, u.id, t(u.lang, "regName"));
+}
+
+// which question is next for the collected data
+function nextStep(d) {
+  if (!d.name) return "name";
+  if (!d.category) return "cat";
+  if (!d.city && !d.address) return "city";
+  if (!d.phone) return "phone";
+  if (d.open_min == null) return "hours";
+  if (!d.daysDone) return "days";
+  if (!d.capacity) return "cap";
+  return d.free ? "confirm" : "create";
+}
+const capKb = lang => ik([[1, 2, 3, 4, 5, 6].map(n => btn(String(n), "RCP:" + n)), [7, 8, 9, 10].map(n => btn(String(n), "RCP:" + n))]);
+async function regNext(env, u, st, d) {
+  const step = nextStep(d);
+  if (step === "create") return regCreate(env, u, d);
+  await db.setState(env, u.id, { s: "reg", step, d });
+  switch (step) {
+    case "confirm": return send(env, u.id, t(u.lang, "regFreeHave", d) + "\n\n" + t(u.lang, "regFreeOk"), ik([[btn(t(u.lang, "regYes"), "RY")], [btn(t(u.lang, "regRedo"), "RS")]]));
+    case "name": return send(env, u.id, t(u.lang, "regName"));
+    case "cat": return send(env, u.id, t(u.lang, "regCat"), ik(chunk(CATS.map(c => btn(catLabel(u.lang, c), "RC:" + c)), 2)));
+    case "city": return send(env, u.id, t(u.lang, "regCity"));
+    case "phone": return send(env, u.id, t(u.lang, "regPhone"), { keyboard: [[{ text: t(u.lang, "sharePhone"), request_contact: true }]], resize_keyboard: true, one_time_keyboard: true });
+    case "hours": return send(env, u.id, t(u.lang, "regHours"), hoursKb(u.lang, "RH"));
+    case "days": return send(env, u.id, t(u.lang, "regDaysOff"), daysKb(u.lang, d.days_off || "", "RO"));
+    case "cap": return send(env, u.id, t(u.lang, "regCap"), capKb(u.lang));
+  }
+}
+
+async function regCreate(env, u, d) {
+  if ((await db.ownerVenues(env, u.id)).length >= 5) return mainMenu(env, u, t(u.lang, "maxVenues"));
+  const v = await db.createVenue(env, u.id, d, tzOf(env));
+  for (const s of (d.services || []).slice(0, 30)) await db.addService(env, v.id, s);
+  if (!(d.services || []).length) {
+    await db.setState(env, u.id, { s: "reg", step: "svc", vid: v.id, d: {} });
+    return send(env, u.id, t(u.lang, "regSvc"), menuKb(u.lang));
+  }
+  return regAfterServices(env, u, v.id, null);
+}
+async function regAfterServices(env, u, vid, msgId) {
+  const v = await ownedVenue(env, u, vid);
+  if (!v) return mainMenu(env, u);
+  if (msgId) await show(env, u.id, msgId, "✅", null);
+  if (!v.description) {
+    await db.setState(env, u.id, { s: "reg", step: "desc", vid, d: {} });
+    return send(env, u.id, t(u.lang, "regDesc"), ik([[btn(t(u.lang, "skip"), "RSK")]]));
+  }
+  return regAskLogo(env, u, vid);
+}
+async function regAskLogo(env, u, vid) {
+  await db.setState(env, u.id, { s: "reg", step: "logo", vid, d: {} });
+  return send(env, u.id, t(u.lang, "regLogo"), ik([[btn(t(u.lang, "skip"), "RSK")]]));
+}
+// the biggest size of a sent photo (a file id usable with sendPhoto)
+const photoId = m => m.photo?.length ? m.photo.at(-1).file_id : null;
+
+async function regText(env, u, st, m) {
+  const text = (m.text || "").trim(), d = st.d || {};
+  const next = extra => regNext(env, u, st, { ...d, ...extra });
+  switch (st.step) {
+    case "how":
+      return send(env, u.id, t(u.lang, "regHow"), ik([[btn(t(u.lang, "regFreeBtn"), "RF")], [btn(t(u.lang, "regStepsBtn"), "RS")]]));
+    case "free": {
+      if (text.length < 5) return send(env, u.id, t(u.lang, "regFree"));
+      await send(env, u.id, t(u.lang, "searching").replace("🔎", "⏳"));
+      const p = await parseVenueFree(env, text);
+      if (!p || (!p.name && !p.services?.length)) { await send(env, u.id, t(u.lang, "regFreeFail")); return regSteps(env, u); }
+      const nd = { ...p, free: true, daysDone: p.days_off != null };
+      if (nextStep(nd) !== "confirm") await send(env, u.id, t(u.lang, "regFreeHave", nd) + "\n\n" + t(u.lang, "regFreeAsk"));
+      return regNext(env, u, st, nd);
+    }
+    case "name":
+      if (text.length < 2 || text.length > 60 || text.startsWith("/")) return send(env, u.id, t(u.lang, "badName"));
+      return next({ name: text });
+    case "cat": {
+      const c = text ? await parseStep(env, "category", text) : null;
+      if (c) return next({ category: c });
+      return send(env, u.id, t(u.lang, "regCat"), ik(chunk(CATS.map(c2 => btn(catLabel(u.lang, c2), "RC:" + c2)), 2)));
+    }
+    case "city": {
+      if (!text || text.length > 150) return send(env, u.id, t(u.lang, "badText"));
+      const [city, ...rest] = text.split(",");
+      return next({ city: city.trim().slice(0, 40), address: rest.join(",").trim().slice(0, 110) || null });
+    }
+    case "phone": {
+      const phone = m.contact ? normPhone(m.contact.phone_number || "") : text ? await parseStep(env, "phone", text) : null;
+      if (!phone || !normPhone(phone)) return send(env, u.id, t(u.lang, "badPhone"));
+      await send(env, u.id, "👍", menuKb(u.lang));
+      return next({ phone: normPhone(phone) });
+    }
+    case "hours":
+    case "hours_text": {
+      const h = text ? await parseStep(env, "hours", text) : null;
+      if (!h) return send(env, u.id, t(u.lang, "badHours"));
+      return next({ open_min: h[0], close_min: h[1] });
+    }
+    case "days": {
+      const off = text ? await parseStep(env, "daysoff", text) : null;
+      if (off != null && off.length < 7) return next({ days_off: off, daysDone: true });
+      return send(env, u.id, t(u.lang, "regDaysOff"), daysKb(u.lang, d.days_off || "", "RO"));
+    }
+    case "cap": {
+      const n = text ? await parseStep(env, "capacity", text) : null;
+      if (!n) return send(env, u.id, t(u.lang, "badCap"), capKb(u.lang));
+      return next({ capacity: Math.min(50, n) });
+    }
+    case "confirm":
+      return regNext(env, u, st, d);
+    case "svc": {
+      const v = await ownedVenue(env, u, st.vid);
+      if (!v) return mainMenu(env, u);
+      const s = await parseService(env, text);
+      if (!s) return send(env, u.id, t(u.lang, "badSvc"));
+      if ((await db.services(env, v.id)).length >= 30) return regAfterServices(env, u, v.id, null);
+      await db.addService(env, v.id, s);
+      return send(env, u.id, t(u.lang, "svcAdded", s) + "\n\n" + t(u.lang, "svcMore"), ik([[btn(t(u.lang, "done"), "RD")]]));
+    }
+    case "desc": {
+      if (!text) return send(env, u.id, t(u.lang, "regDesc"), ik([[btn(t(u.lang, "skip"), "RSK")]]));
+      await db.updateVenue(env, st.vid, { description: text.slice(0, 300) });
+      return regAskLogo(env, u, st.vid);
+    }
+    case "logo": {
+      const f = photoId(m);
+      if (!f) return send(env, u.id, t(u.lang, "needPhoto"), ik([[btn(t(u.lang, "skip"), "RSK")]]));
+      await db.updateVenue(env, st.vid, { photo: f });
+      await send(env, u.id, t(u.lang, "logoSaved"));
+      return regFinish(env, u, null, st);
+    }
+  }
+  return mainMenu(env, u);
+}
+
+async function regFinish(env, u, msgId, st) {
+  const v = await ownedVenue(env, u, st.vid);
+  if (!v) return mainMenu(env, u);
+  if (!(await db.services(env, v.id)).length) return show(env, u.id, msgId, t(u.lang, "needSvc") + "\n\n" + t(u.lang, "regSvc"), null);
+  await db.setState(env, u.id, null);
+  const l = await venueLink(env, v);
+  if (msgId) await show(env, u.id, msgId, "✅", null);
+  const svcs = await db.services(env, v.id);
+  await toAdmin(env, `🏪 <b>Новое заведение</b> #${v.id}\n${CAT_ICON[v.category] || "✨"} ${esc(v.name)}` + (v.city ? ` · ${esc(v.city)}` : "") +
+    (v.phone ? `\n📞 ${esc(v.phone)}` : "") + `\n✂️ Услуг: ${svcs.length}\n👤 ${userRef(u.name, u.username, u.id)}\n🔗 ${l}`);
+  return send(env, u.id, t(u.lang, "venueReady", v, l),
+    ik([[link(t(u.lang, "share"), `https://t.me/share/url?url=${encodeURIComponent(l)}&text=${encodeURIComponent(t(u.lang, "shareText", v))}`)],
+      [btn(t(u.lang, "pQr"), "PQ:" + v.id), btn(t(u.lang, "menuVenue"), "P:" + v.id)]]));
+}
+
+// ---------- buttons
+async function onCallback(env, u, q) {
+  const data = q.data || "", msgId = q.message?.message_id, [cmd, a, b, c] = data.split(":");
+  const st = parseState(u);
+  await answer(env, q.id);
+
+  if (cmd === "L") {
+    if (!["ru", "uz"].includes(a)) return;
+    await db.setLang(env, u.id, a); u.lang = a;
+    await show(env, u.id, msgId, t(a, "langSet"), null);
+    const p = st?.s === "after_lang" ? st.p : "";
+    await db.setState(env, u.id, null);
+    return startParam(env, u, p);
+  }
+  if (!u.lang_set) { await db.setLang(env, u.id, u.lang || "ru"); u.lang_set = 1; }
+
+  if (await settingsCallback(env, u, msgId, cmd, a, b, c)) return;
+  switch (cmd) {
+    case "cats": return pickCategory(env, u, msgId);
+    case "C": {
+      if (!CATS.includes(a)) return pickCategory(env, u, msgId);
+      const vs = await db.venuesByCat(env, a);
+      if (!vs.length) return show(env, u.id, msgId, t(u.lang, "noVenuesCat"), ik([[btn(t(u.lang, "back"), "cats")]]));
+      return venueList(env, u, msgId, vs, t(u.lang, "venuesIn", catLabel(u.lang, a)));
+    }
+    case "V": return venueCard(env, u, +a, msgId, b ? `:${b}` + (c ? `:${c}` : "") : "");
+    case "S":
+      if (b && isDate(b)) return pickTime(env, u, msgId, +a, b, c ? +c.slice(0, 2) * 60 + +c.slice(2) : null);
+      return pickDay(env, u, msgId, +a);
+    case "D": return pickTime(env, u, msgId, +a, b);
+    case "T": return confirmScreen(env, u, msgId, +a, b, +c);
+    case "B": return bookPressed(env, u, msgId, +a, b, +c);
+    case "my": return myBookings(env, u, msgId);
+    case "X": return clientCancel(env, u, msgId, +a, false);
+    case "XY": return clientCancel(env, u, msgId, +a, true);
+
+    case "new": return regStart(env, u, msgId);
+    case "P": return panel(env, u, msgId, +a);
+    case "PD": return ownerDay(env, u, msgId, +a, b);
+    case "OX": return ownerCancel(env, u, msgId, +a, false);
+    case "OXY": return ownerCancel(env, u, msgId, +a, true);
+    case "PS": return servicesScreen(env, u, msgId, +a);
+    case "SD": {
+      const s = await db.getService(env, +a);
+      if (!s || !(await ownedVenue(env, u, s.venue_id))) return venueHome(env, u, msgId);
+      await db.deleteService(env, s.id);
+      return servicesScreen(env, u, msgId, s.venue_id, t(u.lang, "svcDeleted"));
+    }
+    case "SA": {
+      if (!(await ownedVenue(env, u, +a))) return venueHome(env, u, msgId);
+      await db.setState(env, u.id, { s: "svc_add", vid: +a });
+      return show(env, u.id, msgId, t(u.lang, "svcWrite"), null);
+    }
+    case "PH": {
+      if (!(await ownedVenue(env, u, +a))) return venueHome(env, u, msgId);
+      await db.setState(env, u.id, { s: "edit", vid: +a });
+      return show(env, u.id, msgId, t(u.lang, "regHours"), hoursKb(u.lang, "EH"));
+    }
+    case "EH": {
+      if (st?.s !== "edit" && st?.s !== "edit_hours") return venueHome(env, u, msgId);
+      if (a === "own") { await db.setState(env, u.id, { s: "edit_hours", vid: st.vid }); return show(env, u.id, msgId, t(u.lang, "writeHours"), null); }
+      const h = minRange(a);
+      if (!h) return venueHome(env, u, msgId);
+      await db.updateVenue(env, st.vid, { open_min: h[0], close_min: h[1] });
+      await db.setState(env, u.id, null);
+      return panel(env, u, msgId, st.vid);
+    }
+    case "PO": {
+      const v = await ownedVenue(env, u, +a);
+      if (!v) return venueHome(env, u, msgId);
+      await db.setState(env, u.id, { s: "edit_days", vid: v.id, off: v.days_off || "" });
+      return show(env, u.id, msgId, t(u.lang, "regDaysOff"), daysKb(u.lang, v.days_off || "", "EO"));
+    }
+    case "EO": {
+      if (st?.s !== "edit_days") return venueHome(env, u, msgId);
+      if (a === "ok") {
+        if (String(st.off).length >= 7) return send(env, u.id, t(u.lang, "allOff"));
+        await db.updateVenue(env, st.vid, { days_off: st.off });
+        await db.setState(env, u.id, null);
+        return panel(env, u, msgId, st.vid);
+      }
+      if (!/^[0-6]$/.test(a)) return;
+      const off = toggleDay(st.off, a);
+      await db.setState(env, u.id, { ...st, off });
+      return show(env, u.id, msgId, t(u.lang, "regDaysOff"), daysKb(u.lang, off, "EO"));
+    }
+    case "PC": {
+      if (!(await ownedVenue(env, u, +a))) return venueHome(env, u, msgId);
+      return show(env, u.id, msgId, t(u.lang, "capAsk"), ik([[1, 2, 3, 4, 5, 6].map(n => btn(String(n), `CP:${a}:${n}`)), [1, 2, 3, 4].map(n => btn(String(n + 6), `CP:${a}:${n + 6}`)), [btn(t(u.lang, "back"), "P:" + a)]]));
+    }
+    case "CP": {
+      if (!(await ownedVenue(env, u, +a)) || !(+b >= 1 && +b <= 10)) return venueHome(env, u, msgId);
+      await db.updateVenue(env, +a, { capacity: +b });
+      return panel(env, u, msgId, +a);
+    }
+    case "PL": {
+      const v = await ownedVenue(env, u, +a);
+      if (!v) return venueHome(env, u, msgId);
+      const l = await venueLink(env, v);
+      return send(env, u.id, t(u.lang, "linkMsg", l),
+        ik([[link(t(u.lang, "share"), `https://t.me/share/url?url=${encodeURIComponent(l)}&text=${encodeURIComponent(t(u.lang, "shareText", v))}`)]]));
+    }
+    case "PV": return venueHome(env, u, msgId);
+    case "PQ": {
+      const v = await ownedVenue(env, u, +a);
+      if (!v) return venueHome(env, u, msgId);
+      return sendQr(env, u, v);
+    }
+    case "PP": {
+      const v = await ownedVenue(env, u, +a);
+      if (!v) return venueHome(env, u, msgId);
+      await db.updateVenue(env, v.id, { active: v.active ? 0 : 1 });
+      await send(env, u.id, t(u.lang, v.active ? "pauseOn" : "pauseOff"));
+      return panel(env, u, msgId, v.id);
+    }
+
+    // registration buttons
+    case "RF": {
+      if (st?.s !== "reg" || st.step !== "how") return;
+      await db.setState(env, u.id, { s: "reg", step: "free", d: {} });
+      return show(env, u.id, msgId, t(u.lang, "regFree"), null);
+    }
+    case "RS": {
+      if (st?.s !== "reg" || !["how", "confirm"].includes(st.step)) return;
+      if (msgId) await show(env, u.id, msgId, t(u.lang, "regStepsBtn"), null);
+      return regSteps(env, u);
+    }
+    case "RY": {
+      if (st?.s !== "reg" || st.step !== "confirm") return;
+      if (msgId) await show(env, u.id, msgId, t(u.lang, "regFreeHave", st.d) + "\n\n✅", null);
+      return regCreate(env, u, st.d);
+    }
+    case "RC": {
+      if (st?.s !== "reg" || st.step !== "cat" || !CATS.includes(a)) return;
+      await show(env, u.id, msgId, `${t(u.lang, "regCat")}\n\n${catLabel(u.lang, a)} ✅`, null);
+      return regNext(env, u, st, { ...st.d, category: a });
+    }
+    case "RH": {
+      if (st?.s !== "reg" || !["hours", "hours_text"].includes(st.step)) return;
+      if (a === "own") { await db.setState(env, u.id, { ...st, step: "hours_text" }); return show(env, u.id, msgId, t(u.lang, "writeHours"), null); }
+      const h = minRange(a);
+      if (!h) return;
+      await show(env, u.id, msgId, `🕘 ${fmtMin(h[0])}–${fmtMin(h[1])} ✅`, null);
+      return regNext(env, u, st, { ...st.d, open_min: h[0], close_min: h[1] });
+    }
+    case "RO": {
+      if (st?.s !== "reg" || st.step !== "days") return;
+      if (a === "ok") {
+        const off = String(st.d.days_off || "");
+        if (off.length >= 7) return send(env, u.id, t(u.lang, "allOff"));
+        await show(env, u.id, msgId, `🚫 ${daysLabel(off, tx(u.lang).wd) || "—"} ✅`, null);
+        return regNext(env, u, st, { ...st.d, days_off: off, daysDone: true });
+      }
+      if (!/^[0-6]$/.test(a)) return;
+      const off = toggleDay(st.d.days_off || "", a);
+      await db.setState(env, u.id, { ...st, d: { ...st.d, days_off: off } });
+      return show(env, u.id, msgId, t(u.lang, "regDaysOff"), daysKb(u.lang, off, "RO"));
+    }
+    case "RCP": {
+      if (st?.s !== "reg" || st.step !== "cap" || !(+a >= 1 && +a <= 50)) return;
+      await show(env, u.id, msgId, `👥 ${+a} ✅`, null);
+      return regNext(env, u, st, { ...st.d, capacity: +a });
+    }
+    case "RD": {
+      if (st?.s !== "reg" || st.step !== "svc") return venueHome(env, u, msgId);
+      if (!(await db.services(env, st.vid)).length) return show(env, u.id, msgId, t(u.lang, "needSvc") + "\n\n" + t(u.lang, "regSvc"), null);
+      return regAfterServices(env, u, st.vid, msgId);
+    }
+    case "RSK": {
+      if (st?.s !== "reg") return;
+      if (msgId) await tg(env, "editMessageReplyMarkup", { chat_id: u.id, message_id: msgId, reply_markup: { inline_keyboard: [] } }, { quiet: true });
+      if (st.step === "desc") return regAskLogo(env, u, st.vid);
+      if (st.step === "logo") return regFinish(env, u, null, st);
+      return;
+    }
+  }
+}
+
+// ---------- QR code (PNG) + a link to the printable card page
+async function sendQr(env, u, v) {
+  const l = await venueLink(env, v);
+  const base = (env.PUBLIC_URL || "").replace(/\/$/, "");
+  const kb = base ? ik([[link(t(u.lang, "qrCard"), `${base}/card/${v.id}?l=${u.lang}`)]]) : null;
+  const png = await qrPng(l);
+  const r = await tgFile(env, "sendPhoto", { chat_id: u.id, caption: t(u.lang, "qrCaption", v, l), parse_mode: "HTML", reply_markup: kb },
+    { field: "photo", name: `navbat-qr-${v.id}.png`, bytes: png, type: "image/png" });
+  if (!r.ok) { await log(env, "warn", "qr", `${r.error_code} ${r.description}`); return send(env, u.id, t(u.lang, "linkMsg", l), kb); }
+  return r;
+}
+
+// ---------- cron: reminders an hour before
+export async function reminders(env) {
+  const due = await db.dueReminders(env, Date.now());
+  for (const b of due) {
+    await db.markReminded(env, b.id);   // first mark: a crash must not send it twice
+    const c = await db.getUser(env, b.user_id);
+    await send(env, b.user_id, t(c?.lang, "reminder", { name: b.venue, address: b.address }, b.service, fmtMin(b.start_min)));
+  }
+  return due.length;
+}
+
+// ---------- webhook setup: commands and descriptions in both languages
+export async function setupBot(env, url) {
+  const out = {};
+  out.webhook = await tg(env, "setWebhook", { url, secret_token: env.WEBHOOK_SECRET, allowed_updates: ["message", "callback_query"], drop_pending_updates: false });
+  for (const lang of ["ru", "uz"]) {
+    const T = tx(lang);
+    const commands = [
+      { command: "start", description: lang === "ru" ? "Главное меню" : "Asosiy menyu" },
+      { command: "my", description: T.menuMy.replace(/^\S+\s/, "") },
+      { command: "venue", description: T.menuVenue.replace(/^\S+\s/, "") },
+      { command: "help", description: T.menuHelp.replace(/^\S+\s/, "") },
+      { command: "cancel", description: lang === "ru" ? "Отменить текущий шаг" : "Joriy qadamni bekor qilish" },
+    ];
+    await tg(env, "setMyCommands", { commands, ...(lang === "ru" ? {} : { language_code: lang }) }, { quiet: true });
+    await tg(env, "setMyDescription", { description: lang === "ru"
+      ? "📅 Navbat — онлайн-запись без звонков.\n\n💈 Барбершоп, 💇‍♀️ салон красоты, 💅 маникюр, 🚗 автомойка, 🩺 врач, 📚 курсы — выберите место, услугу и удобное время. За час до визита придёт напоминание.\n\n🏪 Есть своё заведение? Добавьте его бесплатно за 2 минуты — клиенты будут записываться сами, а бот сразу сообщит о каждой записи.\n\nНажмите «Старт» 👇"
+      : "📅 Navbat — qo'ng'iroqsiz onlayn yozilish.\n\n💈 Sartaroshxona, 💇‍♀️ go'zallik saloni, 💅 manikyur, 🚗 avtomoyka, 🩺 shifokor, 📚 kurslar — joy, xizmat va qulay vaqtni tanlang. Tashrifdan bir soat oldin eslatma keladi.\n\n🏪 O'z muassasangiz bormi? Uni 2 daqiqada bepul qo'shing — mijozlar o'zlari yoziladi, bot har bir yozuv haqida darhol xabar beradi.\n\n«Start»ni bosing 👇",
+      ...(lang === "ru" ? {} : { language_code: lang }) }, { quiet: true });
+    await tg(env, "setMyShortDescription", { short_description: lang === "ru"
+      ? "Онлайн-запись в барбершоп, салон, на маникюр и др. без звонков. Добавьте своё заведение бесплатно 📅"
+      : "Sartarosh, salon, manikyur va boshqalarga qo'ng'iroqsiz yozilish. Muassasangizni bepul qo'shing 📅",
+      ...(lang === "ru" ? {} : { language_code: lang }) }, { quiet: true });
+  }
+  return out;
+}

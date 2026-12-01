@@ -1,0 +1,29 @@
+name = "navbat-bot"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+# Secrets (never in git): npx wrangler secret put <NAME>
+#   BOT_TOKEN       — from @BotFather (npm run token)
+#   WEBHOOK_SECRET  — long random string; Telegram sends it back in X-Telegram-Bot-Api-Secret-Token
+#   AI_KEY          — optional, Gemini API key (free tier, aistudio.google.com)
+#   GROQ_KEY        — optional, Groq API key (free tier, console.groq.com)
+# Without AI keys the bot still uses Cloudflare Workers AI; without any AI it works on buttons only.
+
+[vars]
+ADMIN_IDS = "8669704593"  # your Telegram id(s), comma separated: errors are sent there
+PUBLIC_URL = "https://navbat-bot.navbat-bot.workers.dev"   # the cron connects the Telegram webhook here
+DEFAULT_TZ = "300"      # UTC offset in minutes for new venues (Tashkent +5)
+
+[[d1_databases]]
+binding = "DB"
+database_name = "navbat-bot"
+database_id = "4370aedb-8765-4804-99f4-f0c9933dde17"
+
+[ai]
+binding = "AI"
+
+[triggers]
+crons = ["*/5 * * * *"]  # reminders an hour before a visit; connects the webhook once BOT_TOKEN appears
+
+[observability]
+enabled = true
