@@ -57,6 +57,8 @@ function dayLabel(lang, date, today) {
 }
 const who = (name, username, phone, uid) =>
   `<a href="tg://user?id=${uid}">${esc(name || "—")}</a>` + (username ? ` @${esc(username)}` : "") + (phone ? ` · ${esc(phone)}` : "");
+const appUrl = (env, hash = "") => env.PUBLIC_URL ? env.PUBLIC_URL.replace(/\/$/, "") + "/app" + hash : null;
+const appBtn = (lang, env, hash = "") => appUrl(env) ? [{ text: t(lang, "appBtn"), web_app: { url: appUrl(env, hash) } }] : null;
 const venueLink = async (env, v) => `https://t.me/${await botUsername(env)}?start=v${v.id}`;
 
 async function mainMenu(env, u, text) { await db.setState(env, u.id, null); await send(env, u.id, text || t(u.lang, "mainMenu"), menuKb(u.lang)); }
@@ -128,7 +130,8 @@ async function startParam(env, u, p) {
     await send(env, u.id, t(u.lang, "welcome", u.name), menuKb(u.lang));
     return venueCard(env, u, +vm[1]);
   }
-  return send(env, u.id, t(u.lang, "welcome", u.name), menuKb(u.lang));
+  await send(env, u.id, t(u.lang, "welcome", u.name), menuKb(u.lang));
+  if (appUrl(env)) await send(env, u.id, t(u.lang, "appHint"), ik([appBtn(u.lang, env)]));
 }
 
 // ---------- client: find
@@ -172,6 +175,7 @@ async function venueCard(env, u, vid, msgId, hint = "") {
   const svcs = await db.services(env, vid);
   if (!svcs.length) return show(env, u.id, msgId, card + "\n\n" + t(u.lang, "noServices"), ik([[btn(t(u.lang, "back"), "cats")]]));
   const rows = svcs.map(s => [btn(t(u.lang, "svc", s), `S:${s.id}${hint}`)]);
+  if (appUrl(env)) rows.push(appBtn(u.lang, env, "#v=" + v.id));
   rows.push([btn(t(u.lang, "back"), "cats")]);
   // with a logo: the card is a photo with a caption (a photo message can't be edited into text, so it is a new message)
   if (v.photo) {
@@ -794,5 +798,6 @@ export async function setupBot(env, url) {
       : "Sartarosh, salon, manikyur va boshqalarga qo'ng'iroqsiz yozilish. Muassasangizni bepul qo'shing 📅",
       ...(lang === "ru" ? {} : { language_code: lang }) }, { quiet: true });
   }
+  if (appUrl(env)) out.menu = await tg(env, "setChatMenuButton", { menu_button: { type: "web_app", text: "Navbat", web_app: { url: appUrl(env) } } }, { quiet: true });
   return out;
 }

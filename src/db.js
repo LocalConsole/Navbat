@@ -147,3 +147,18 @@ export async function exportAll(env) {
 // ---------- meta
 export const getMeta = async (env, k) => (await one(env, "SELECT v FROM meta WHERE k = ?", k))?.v ?? null;
 export const setMeta = (env, k, v) => run(env, "INSERT INTO meta(k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v", k, String(v));
+
+// ---------- Mini App helpers
+export const updateService = (env, id, s) =>
+  run(env, "UPDATE services SET name = ?, duration = ?, price = ? WHERE id = ? AND active = 1", s.name, s.duration, s.price || 0, id);
+export const venueSvcCounts = async (env, ids) => {
+  if (!ids.length) return {};
+  const rows = await all(env, `SELECT venue_id, COUNT(*) n, MIN(NULLIF(price, 0)) p FROM services WHERE active = 1 AND venue_id IN (${ids.map(() => "?").join(",")}) GROUP BY venue_id`, ...ids);
+  return Object.fromEntries(rows.map(r => [r.venue_id, r]));
+};
+export const openVenues = (env, limit = 40) =>
+  all(env, `SELECT v.* FROM venues v WHERE ${OPEN} ORDER BY v.id DESC LIMIT ?`, limit);
+export const venueUpcoming = (env, vid, fromDate) =>
+  all(env, `SELECT date, COUNT(*) n FROM bookings WHERE venue_id = ? AND status = 'active' AND date >= ? GROUP BY date ORDER BY date LIMIT 60`, vid, fromDate);
+export const userHistory = (env, uid) =>
+  all(env, `${BOOKING} WHERE b.user_id = ? AND (b.status <> 'active' OR b.starts_at <= ?) ORDER BY b.starts_at DESC LIMIT 10`, uid, Date.now() - 3600000);

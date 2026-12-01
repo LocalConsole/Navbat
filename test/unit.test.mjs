@@ -151,3 +151,15 @@ test("intent rules", () => {
   r = parseIntentRules("привет", "2026-12-01");
   assert.equal(r.category, null); assert.equal(r.date, null);
 });
+
+// ---------- Mini App: Telegram initData signature
+import { checkInitData, signInitData } from "../src/auth.js";
+test("Mini App initData is checked with the bot token", async () => {
+  const token = "123:ABC", user = { id: 42, first_name: "Ali", language_code: "uz" };
+  const good = await signInitData(user, token);
+  assert.equal((await checkInitData(good, token))?.id, 42);
+  assert.equal(await checkInitData(good, "123:OTHER"), null);
+  assert.equal(await checkInitData(good.replace("Ali", "Bob"), token), null);
+  assert.equal(await checkInitData(await signInitData(user, token, Math.floor(Date.now() / 1000) - 30 * 86400), token), null);
+  assert.equal(await checkInitData("", token), null);
+});

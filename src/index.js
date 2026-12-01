@@ -5,6 +5,8 @@ import { tg, botUsername } from "./tg.js";
 import { cardHtml, qrPng } from "./qr.js";
 import { daily } from "./admin.js";
 import { log } from "./log.js";
+import { handleApi } from "./api.js";
+import APP from "./app.html";
 
 const PRIVACY = `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Navbat — политика конфиденциальности</title>
@@ -56,6 +58,11 @@ export default {
       ctx.waitUntil(handleUpdate(env, upd).catch(e => log(env, "error", "update", String(e))));
       return new Response("ok");
     }
+    if (url.pathname.startsWith("/api/")) {
+      try { return await handleApi(req, env, ctx); }
+      catch (e) { await log(env, "error", "api " + url.pathname, (e && e.stack) || String(e)); return json({ ok: false, error: "server" }, 500); }
+    }
+    if (url.pathname === "/app" || url.pathname === "/app/") return new Response(APP, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" } });
     if (url.pathname === "/") {
       const hook = await ensureWebhook(env, url.origin).catch(e => "error: " + e);
       return json({ ok: true, bot: "navbat", token: !!env.BOT_TOKEN, webhook: hook });

@@ -1,0 +1,688 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Navbat</title>
+<script src="https://telegram.org/js/telegram-web-app.js?57"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap">
+<style>
+:root{--bg:#faf6f0;--card:#fff;--ink:#1c1917;--mu:#857a70;--line:#ece5da;--or:#ea580c;--or2:#fb923c;--soft:#ffedd5;--oink:#9a3412;--ok:#15803d;--bad:#dc2626;--sh:0 1px 2px rgba(28,25,23,.04),0 8px 24px -16px rgba(28,25,23,.18);--r:20px}
+.dark{--bg:#12100e;--card:#1d1a17;--ink:#f6f1ea;--mu:#a39a90;--line:#2c2723;--or:#f97316;--or2:#fdba74;--soft:rgba(249,115,22,.15);--oink:#fdba74;--sh:none}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.45 Onest,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
+body{padding:0 16px calc(92px + env(safe-area-inset-bottom));min-height:100svh}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+h1{font-size:30px;line-height:1.05;letter-spacing:-.03em;font-weight:800;margin:0}
+h2{font-size:20px;letter-spacing:-.02em;font-weight:700;margin:0}
+h3{font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mu);margin:26px 2px 10px}
+p{margin:0}
+.mu{color:var(--mu)}.sm{font-size:14px}.xs{font-size:12.5px}
+.top{display:flex;align-items:center;justify-content:space-between;padding:18px 2px 14px}
+.brand{font-weight:800;font-size:22px;letter-spacing:-.04em;display:flex;align-items:center;gap:7px}
+.brand i{width:10px;height:10px;border-radius:50%;background:var(--or);display:inline-block;box-shadow:0 0 0 4px var(--soft)}
+.lang{display:flex;border:1px solid var(--line);border-radius:99px;padding:3px;background:var(--card)}
+.lang button{border:0;background:none;padding:5px 10px;border-radius:99px;font-size:12px;font-weight:700;color:var(--mu)}
+.lang button.on{background:var(--ink);color:var(--bg)}
+.hello{margin:6px 2px 18px}
+.hello h1 em{font-style:normal;color:var(--or)}
+.search{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:0 14px;height:52px;box-shadow:var(--sh)}
+.search input{border:0;outline:0;background:none;flex:1;height:100%;font-size:16px}
+.search svg{flex:none;color:var(--mu)}
+.chips{display:flex;gap:8px;overflow-x:auto;margin:14px -16px 0;padding:0 16px 2px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1px solid var(--line);background:var(--card);border-radius:99px;height:40px;padding:0 14px;display:flex;align-items:center;gap:6px;font-size:14.5px;font-weight:500;white-space:nowrap;transition:background .15s,border-color .15s,transform .1s}
+.chip:active{transform:scale(.97)}
+.chip.on{background:var(--or);border-color:var(--or);color:#fff}
+.list{display:grid;gap:10px;margin-top:14px}
+.vc{display:grid;grid-template-columns:56px 1fr auto;gap:14px;align-items:center;background:var(--card);border-radius:var(--r);padding:14px;border:1px solid var(--line);box-shadow:var(--sh);text-align:left;width:100%;transition:transform .12s}
+.vc:active{transform:scale(.985)}
+.av{width:56px;height:56px;border-radius:16px;background:var(--soft);color:var(--or);display:grid;place-items:center;font-weight:800;font-size:20px;overflow:hidden;flex:none}
+.av img{width:100%;height:100%;object-fit:cover}
+.vc b{display:block;font-size:16.5px;font-weight:650;letter-spacing:-.01em}
+.vc .mu{font-size:13.5px;margin-top:2px;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+.from{font-size:13px;font-weight:600;color:var(--oink);background:var(--soft);padding:5px 9px;border-radius:99px;white-space:nowrap}
+.empty{text-align:center;padding:42px 20px;color:var(--mu)}
+.empty .ic{width:64px;height:64px;border-radius:22px;background:var(--soft);color:var(--or);display:grid;place-items:center;margin:0 auto 14px;font-size:30px}
+.empty b{display:block;color:var(--ink);font-size:17px;margin-bottom:4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;box-shadow:var(--sh)}
+.card+.card{margin-top:10px}
+.vhead{display:flex;gap:14px;align-items:center;margin:8px 0 14px}
+.vhead .av{width:72px;height:72px;border-radius:22px;font-size:26px}
+.meta{display:grid;gap:10px}
+.meta>a,.meta>div{display:flex;gap:10px;align-items:flex-start;text-decoration:none;font-size:15px}
+.meta svg{flex:none;margin-top:2px;color:var(--or)}
+.svc{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 14px 14px 16px;transition:border-color .15s,transform .1s}
+.svc+.svc{margin-top:8px}
+.svc:active{transform:scale(.985)}
+.svc.on{border-color:var(--or);box-shadow:0 0 0 3px var(--soft)}
+.svc .n{flex:1;min-width:0}
+.svc b{font-weight:600;display:block}
+.svc .p{font-weight:700;white-space:nowrap}
+.dates{display:flex;gap:8px;overflow-x:auto;margin:0 -16px;padding:8px 16px 4px;scrollbar-width:none}
+.dates::-webkit-scrollbar{display:none}
+.dt{flex:none;width:62px;height:74px;border-radius:18px;border:1px solid var(--line);background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;position:relative}
+.dt small{font-size:12px;color:var(--mu);font-weight:500}
+.dt b{font-size:21px;font-weight:700;letter-spacing:-.02em}
+.dt.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.dt.on small{color:inherit;opacity:.7}
+.dt.off{opacity:.4}
+.dt .dot{position:absolute;top:-6px;right:-5px;box-shadow:0 0 0 2px var(--bg);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--or);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center}
+.slots{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.sl{height:46px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:15.5px;font-variant-numeric:tabular-nums;transition:background .12s,transform .1s}
+.sl:active{transform:scale(.96)}
+.sl.on{background:var(--or);border-color:var(--or);color:#fff}
+.bar{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(to top,var(--bg) 70%,transparent);z-index:20}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:54px;border:0;border-radius:18px;background:var(--or);color:#fff;font-weight:700;font-size:16.5px;letter-spacing:-.01em;transition:transform .1s,opacity .15s,background .15s}
+.btn:active{transform:scale(.98)}
+.btn[disabled]{opacity:.45;pointer-events:none}
+.btn.ink{background:var(--ink);color:var(--bg)}
+.btn.ghost{background:var(--soft);color:var(--oink)}
+.btn.line{background:transparent;border:1px solid var(--line);color:var(--ink)}
+.btn.red{background:transparent;color:var(--bad);height:46px}
+.btn.sm{height:42px;font-size:15px;border-radius:14px;width:auto;padding:0 16px}
+.tabs{position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(3,1fr);background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:22px;padding:6px;z-index:30;box-shadow:0 10px 30px -14px rgba(0,0,0,.35)}
+.tabs button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 0;border-radius:16px;font-size:11.5px;font-weight:600;color:var(--mu)}
+.tabs button.on{color:var(--or);background:var(--soft)}
+.tabs svg{width:22px;height:22px}
+.back{display:inline-flex;align-items:center;gap:4px;border:0;background:none;color:var(--mu);font-weight:600;padding:16px 0 6px;font-size:15px}
+.tg .back{display:none}
+.ticket{background:var(--or);color:#fff;border-radius:24px;position:relative;overflow:hidden;box-shadow:0 18px 40px -20px var(--or)}
+.ticket .t1{padding:20px 20px 18px}
+.ticket .t2{padding:16px 20px 20px;border-top:2px dashed rgba(255,255,255,.45);position:relative}
+.ticket .t2::before,.ticket .t2::after{content:"";position:absolute;top:-13px;width:24px;height:24px;border-radius:50%;background:var(--bg)}
+.ticket .t2::before{left:-12px}.ticket .t2::after{right:-12px}
+.ticket .time{font-size:56px;font-weight:800;letter-spacing:-.05em;line-height:1;font-variant-numeric:tabular-nums}
+.ticket .lbl{font-size:12px;opacity:.8;text-transform:uppercase;letter-spacing:.08em;font-weight:600}
+.ticket .row{display:flex;justify-content:space-between;gap:12px}
+.ticket b{font-weight:700}
+.bk{display:grid;grid-template-columns:62px 1fr;gap:14px;align-items:start;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;box-shadow:var(--sh)}
+.bk+.bk{margin-top:8px}
+.bk .tm{font-size:20px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:var(--or)}
+.bk .tm small{display:block;font-size:12px;color:var(--mu);font-weight:500;letter-spacing:0}
+.bk b{font-weight:650}
+.bk .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.pill{display:inline-flex;align-items:center;gap:5px;height:34px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:none;font-size:13.5px;font-weight:600;text-decoration:none;color:var(--ink)}
+.pill.red{color:var(--bad)}
+.pill.or{background:var(--soft);border-color:transparent;color:var(--oink)}
+.past{opacity:.55}
+label.f{display:block;margin-bottom:12px}
+label.f>span{display:block;font-size:13px;color:var(--mu);margin:0 0 6px 2px;font-weight:500}
+.in{width:100%;height:50px;border-radius:14px;border:1px solid var(--line);background:var(--card);padding:0 14px;outline:0;font-size:16px;transition:border-color .15s,box-shadow .15s}
+textarea.in{height:auto;min-height:88px;padding:12px 14px;resize:vertical}
+.in:focus{border-color:var(--or);box-shadow:0 0 0 3px var(--soft)}
+select.in{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--mu) 50%),linear-gradient(135deg,var(--mu) 50%,transparent 50%);background-position:calc(100% - 20px) 22px,calc(100% - 15px) 22px;background-size:5px 5px;background-repeat:no-repeat}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:4px;margin:4px 0 14px}
+.seg button{border:0;background:none;height:38px;border-radius:12px;font-weight:600;font-size:14.5px;color:var(--mu)}
+.seg button.on{background:var(--ink);color:var(--bg)}
+.day{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.day:first-child{border-top:0;padding-top:0}.day:last-child{padding-bottom:0}
+.day b{font-weight:700}
+.day .hrs{display:flex;gap:4px;align-items:center;min-width:0}
+input[type=time]::-webkit-calendar-picker-indicator{display:none}
+.brkrow{grid-template-columns:minmax(0,1fr) auto}.brkrow>b{grid-column:1/-1}
+.day .hrs input{height:40px;padding:0 6px;width:0;min-width:0;flex:1;font-size:15px;text-align:center;font-variant-numeric:tabular-nums}
+.sw{width:50px;height:30px;border-radius:99px;background:var(--line);border:0;position:relative;transition:background .2s;flex:none}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.sw.on{background:var(--or)}.sw.on::after{transform:translateX(20px)}
+.rowx{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.step{display:flex;align-items:center;gap:6px}
+.step button{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:20px;font-weight:600}
+.step b{min-width:34px;text-align:center;font-size:18px}
+.si{display:grid;grid-template-columns:1fr auto;gap:8px;padding:12px 0;border-top:1px solid var(--line)}
+.si:first-child{border-top:0;padding-top:0}
+.si b{font-weight:600}
+.dchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.sheet-bg{position:fixed;inset:0;background:rgba(10,8,6,.45);z-index:50;animation:fade .18s ease}
+.sheet{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-radius:26px 26px 0 0;padding:10px 16px calc(18px + env(safe-area-inset-bottom));z-index:51;max-height:90svh;overflow-y:auto;animation:up .24s cubic-bezier(.2,.8,.2,1)}
+.sheet .grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 14px}
+@keyframes up{from{transform:translateY(100%)}}@keyframes fade{from{opacity:0}}
+.toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:11px 16px;border-radius:14px;font-size:14.5px;font-weight:500;z-index:80;max-width:92vw;text-align:center;animation:drop .2s ease;box-shadow:0 10px 30px -10px rgba(0,0,0,.4)}
+@keyframes drop{from{opacity:0;transform:translate(-50%,-8px)}}
+.spin{width:22px;height:22px;border-radius:50%;border:2.5px solid var(--soft);border-top-color:var(--or);animation:s .7s linear infinite;margin:28px auto}
+@keyframes s{to{transform:rotate(360deg)}}
+.stat{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0 4px}
+.stat div{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px}
+.stat b{display:block;font-size:24px;font-weight:800;letter-spacing:-.03em}
+.stat span{font-size:12.5px;color:var(--mu)}
+.badge{font-size:12px;font-weight:700;padding:4px 9px;border-radius:99px;background:var(--soft);color:var(--oink)}
+.badge.off{background:var(--line);color:var(--mu)}
+.qr{display:block;width:180px;height:180px;margin:6px auto 12px;border-radius:16px;background:#fff;padding:8px}
+.hero-own{background:var(--ink);color:var(--bg);border-radius:26px;padding:24px 20px;margin-top:6px}
+.hero-own h2{font-size:26px;line-height:1.1;letter-spacing:-.03em}
+.hero-own p{opacity:.75;margin:10px 0 18px}
+.hero-own ul{margin:0 0 20px;padding:0;list-style:none;display:grid;gap:8px}
+.hero-own li{display:flex;gap:10px;align-items:center}
+.hero-own li::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--or);flex:none}
+.wk{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:14.5px}
+.wk span{color:var(--mu)}
+.wk .now{color:var(--or);font-weight:600}
+</style>
+</head>
+<body>
+<div id="app"><div class="spin"></div></div>
+<div id="tabs"></div>
+<input type="file" id="file" accept="image/*" hidden>
+<script>
+"use strict";
+const tg = window.Telegram && Telegram.WebApp;
+const IN_TG = !!(tg && tg.initData);
+const qs = new URLSearchParams(location.search);
+const AUTH = IN_TG ? "tma " + tg.initData : "dev " + (qs.get("as") || "");
+if (IN_TG) {
+  tg.ready(); tg.expand();
+  document.documentElement.classList.add("tg");
+  if (tg.colorScheme === "dark") document.documentElement.classList.add("dark");
+  try { tg.setHeaderColor(tg.colorScheme === "dark" ? "#12100e" : "#faf6f0"); tg.setBackgroundColor(tg.colorScheme === "dark" ? "#12100e" : "#faf6f0"); tg.setBottomBarColor && tg.setBottomBarColor(tg.colorScheme === "dark" ? "#12100e" : "#faf6f0"); } catch {}
+  tg.onEvent("themeChanged", () => document.documentElement.classList.toggle("dark", tg.colorScheme === "dark"));
+} else if (matchMedia("(prefers-color-scheme: dark)").matches && qs.get("dark") !== "0") document.documentElement.classList.add("dark");
+
+// ---------- texts
+const TX = {
+  ru: {
+    tFind: "Записаться", tMy: "Мои записи", tOwn: "Заведение",
+    hi: n => `Привет, ${n}!`, hiQ: "Куда <em>запишемся</em>?", search: "Барбершоп, салон, адрес…", all: "Все",
+    none: "Ничего не нашлось", noneSub: "Попробуйте другую категорию или слово", from: n => `от ${n}`,
+    services: "Услуги", hours: "Часы работы", about: "О заведении", route: "Маршрут", call: "Позвонить", paused: "Заведение сейчас не принимает записи",
+    pickSvc: "Выберите услугу", pickDay: "День", pickTime: "Время", noSlots: "На этот день свободного времени нет", noDays: "Нет свободных дней",
+    min: "мин", h: "ч", sum: "сум", free: "бесплатно",
+    bookAt: t => `Записаться на ${t}`, chooseTime: "Выберите время", confirm: "Подтвердите запись", yourName: "Ваше имя", yourPhone: "Телефон (по желанию)",
+    sharePhone: "Взять номер из Telegram", book: "Записаться", booked: "Вы записаны!", bookedSub: "За час до визита бот напомнит в чате.",
+    when: "Когда", where: "Где", what: "Услуга", done: "Готово", toMy: "Мои записи",
+    eTaken: "Это время только что заняли — выберите другое", eMine: "У вас уже есть запись на это время", eLimit: "Слишком много активных записей", ePhone: "Проверьте номер телефона",
+    myTitle: "Мои записи", myNone: "Записей пока нет", myNoneSub: "Выберите место и удобное время — это займёт минуту", findBtn: "Найти место", history: "Прошедшие и отменённые",
+    cancel: "Отменить", cancelQ: "Отменить запись?", cancelled: "Запись отменена", stCancC: "вы отменили", stCancV: "отменило заведение", stDone: "прошла",
+    today: "Сегодня", tomorrow: "Завтра",
+    ownTitle: "Ваше заведение", ownPitch: "Клиенты записываются сами — без звонков и переписок", ownL1: "Бесплатно и за 2 минуты", ownL2: "Уведомление о каждой записи", ownL3: "Напоминание клиенту за час", addVenue: "Добавить заведение",
+    myVenues: "Мои заведения", addMore: "+ Ещё заведение", todayN: "сегодня",
+    segBook: "Записи", segSvc: "Услуги", segSet: "Настройки", dayEmpty: "На этот день записей нет", dayOff: "Выходной день",
+    statToday: "сегодня", statWeek: "за 7 дней", statSvc: "услуг",
+    accepting: "Принимает записи", pausedS: "На паузе", share: "Поделиться", qr: "QR-код", printCard: "Карточка для печати", copy: "Скопировать ссылку", copied: "Ссылка скопирована", link: "Ссылка для клиентов",
+    svcName: "Название", svcDur: "Длительность", svcPrice: "Цена, сум", addSvc: "+ Добавить услугу", save: "Сохранить", saved: "Сохранено", del: "Удалить", delSvcQ: "Удалить услугу?", lastSvc: "Нужна хотя бы одна услуга", editSvc: "Услуга", newSvc: "Новая услуга",
+    info: "Информация", name: "Название", cat: "Категория", city: "Город", address: "Адрес", phone: "Телефон", desc: "Описание для клиентов", logo: "Логотип", logoUp: "Загрузить", logoDel: "Убрать",
+    week: "График", dayOn: "Рабочий", brk: "Перерыв", rules: "Правила записи", step: "Шаг сетки", cap: "Клиентов одновременно", lead: "Записываться не позже чем за", horizon: "Запись вперёд на",
+    days: "дн.", own: "Свои времена начала", ownHint: "Например: 10:00, 11:30, 14:00. Пусто — сетка по шагу.", closed: "Закрытые даты", closedHint: "Отпуск, праздники — в эти дни записи нет", add: "Добавить",
+    delVenue: "Удалить заведение", delVenueQ: "Удалить заведение? Будущие записи отменятся, клиенты получат уведомление.", deletedV: "Заведение удалено",
+    pause: "Поставить на паузу", resume: "Снова принимать записи", clash: n => `На закрытые даты уже есть записи: ${n}. Отмените их во вкладке «Записи».`,
+    regTitle: "Новое заведение", regSvc: "Услуги", regSvcHint: "Хотя бы одна: название, длительность, цена", create: "Создать заведение", created: "Заведение готово!", createdSub: "Отправьте ссылку клиентам или распечатайте QR-код.",
+    need: "Заполните название и хотя бы одну услугу", err: "Ошибка, попробуйте ещё раз", authErr: "Откройте приложение через бота @", lead0: "сразу", openBot: "Открыть бота",
+    client: "Клиент", write: "Написать", leadM: m => m === 0 ? "сразу" : m < 60 ? `${m} мин` : m < 1440 ? `${m / 60} ч` : `${m / 1440} дн.`, off: "выходной", every: "каждые",
+  },
+  uz: {
+    tFind: "Yozilish", tMy: "Yozuvlarim", tOwn: "Muassasa",
+    hi: n => `Salom, ${n}!`, hiQ: "Qayerga <em>yozilamiz</em>?", search: "Sartarosh, salon, manzil…", all: "Hammasi",
+    none: "Hech narsa topilmadi", noneSub: "Boshqa toifa yoki so'zni sinab ko'ring", from: n => `${n} dan`,
+    services: "Xizmatlar", hours: "Ish vaqti", about: "Muassasa haqida", route: "Yo'nalish", call: "Qo'ng'iroq", paused: "Muassasa hozir yozuv qabul qilmayapti",
+    pickSvc: "Xizmatni tanlang", pickDay: "Kun", pickTime: "Vaqt", noSlots: "Bu kunga bo'sh vaqt yo'q", noDays: "Bo'sh kunlar yo'q",
+    min: "daq", h: "soat", sum: "so'm", free: "bepul",
+    bookAt: t => `${t} ga yozilish`, chooseTime: "Vaqtni tanlang", confirm: "Yozuvni tasdiqlang", yourName: "Ismingiz", yourPhone: "Telefon (ixtiyoriy)",
+    sharePhone: "Raqamni Telegramdan olish", book: "Yozilish", booked: "Siz yozildingiz!", bookedSub: "Tashrifdan bir soat oldin bot chatda eslatadi.",
+    when: "Qachon", where: "Qayerda", what: "Xizmat", done: "Tayyor", toMy: "Yozuvlarim",
+    eTaken: "Bu vaqt hozirgina band bo'ldi — boshqasini tanlang", eMine: "Bu vaqtga sizda yozuv bor", eLimit: "Faol yozuvlar juda ko'p", ePhone: "Telefon raqamini tekshiring",
+    myTitle: "Yozuvlarim", myNone: "Hozircha yozuv yo'q", myNoneSub: "Joy va qulay vaqtni tanlang — bir daqiqa", findBtn: "Joy topish", history: "O'tgan va bekor qilinganlar",
+    cancel: "Bekor qilish", cancelQ: "Yozuv bekor qilinsinmi?", cancelled: "Yozuv bekor qilindi", stCancC: "siz bekor qildingiz", stCancV: "muassasa bekor qildi", stDone: "o'tdi",
+    today: "Bugun", tomorrow: "Ertaga",
+    ownTitle: "Muassasangiz", ownPitch: "Mijozlar o'zlari yoziladi — qo'ng'iroq va yozishmalarsiz", ownL1: "Bepul va 2 daqiqada", ownL2: "Har bir yozuv haqida xabar", ownL3: "Mijozga bir soat oldin eslatma", addVenue: "Muassasa qo'shish",
+    myVenues: "Muassasalarim", addMore: "+ Yana muassasa", todayN: "bugun",
+    segBook: "Yozuvlar", segSvc: "Xizmatlar", segSet: "Sozlamalar", dayEmpty: "Bu kunga yozuv yo'q", dayOff: "Dam olish kuni",
+    statToday: "bugun", statWeek: "7 kunda", statSvc: "xizmat",
+    accepting: "Yozuv qabul qiladi", pausedS: "Pauzada", share: "Ulashish", qr: "QR-kod", printCard: "Chop etish uchun karta", copy: "Havolani nusxalash", copied: "Havola nusxalandi", link: "Mijozlar uchun havola",
+    svcName: "Nomi", svcDur: "Davomiyligi", svcPrice: "Narxi, so'm", addSvc: "+ Xizmat qo'shish", save: "Saqlash", saved: "Saqlandi", del: "O'chirish", delSvcQ: "Xizmat o'chirilsinmi?", lastSvc: "Kamida bitta xizmat kerak", editSvc: "Xizmat", newSvc: "Yangi xizmat",
+    info: "Ma'lumot", name: "Nomi", cat: "Toifa", city: "Shahar", address: "Manzil", phone: "Telefon", desc: "Mijozlar uchun tavsif", logo: "Logotip", logoUp: "Yuklash", logoDel: "Olib tashlash",
+    week: "Jadval", dayOn: "Ish kuni", brk: "Tanaffus", rules: "Yozilish qoidalari", step: "Vaqt qadami", cap: "Bir vaqtda mijozlar", lead: "Kamida qancha oldin", horizon: "Necha kun oldinga",
+    days: "kun", own: "O'z boshlanish vaqtlari", ownHint: "Masalan: 10:00, 11:30, 14:00. Bo'sh — qadam bo'yicha.", closed: "Yopiq sanalar", closedHint: "Ta'til, bayramlar — bu kunlarda yozuv yo'q", add: "Qo'shish",
+    delVenue: "Muassasani o'chirish", delVenueQ: "Muassasa o'chirilsinmi? Kelgusi yozuvlar bekor qilinadi, mijozlarga xabar boradi.", deletedV: "Muassasa o'chirildi",
+    pause: "Pauzaga qo'yish", resume: "Yana yozuv qabul qilish", clash: n => `Yopiq sanalarda ${n} ta yozuv bor. Ularni «Yozuvlar»da bekor qiling.`,
+    regTitle: "Yangi muassasa", regSvc: "Xizmatlar", regSvcHint: "Kamida bittasi: nomi, davomiyligi, narxi", create: "Muassasani yaratish", created: "Muassasa tayyor!", createdSub: "Havolani mijozlarga yuboring yoki QR-kodni chop eting.",
+    need: "Nomi va kamida bitta xizmatni kiriting", err: "Xato, qayta urinib ko'ring", authErr: "Ilovani bot orqali oching @", lead0: "darhol", openBot: "Botni ochish",
+    client: "Mijoz", write: "Yozish", leadM: m => m === 0 ? "darhol" : m < 60 ? `${m} daq` : m < 1440 ? `${m / 60} soat` : `${m / 1440} kun`, off: "dam olish", every: "har",
+  },
+};
+let L = TX.ru, LANG = "ru";
+
+// ---------- state & helpers
+const S = { me: null, tab: "find", stack: [], cat: null, q: "", cache: {} };
+const $ = s => document.querySelector(s);
+const app = $("#app");
+const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const pad = n => String(n).padStart(2, "0");
+const hm = m => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+const toMin = s => { const m = /^(\d{1,2}):(\d{2})$/.exec(s || ""); return m ? +m[1] * 60 + +m[2] : null; };
+const money = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+const price = p => p ? `${money(p)} ${L.sum}` : L.free;
+const dur = d => d < 60 ? `${d} ${L.min}` : d % 60 ? `${Math.floor(d / 60)} ${L.h} ${d % 60} ${L.min}` : `${d / 60} ${L.h}`;
+const addDays = (date, n) => { const [y, m, d] = date.split("-").map(Number); const t = new Date(Date.UTC(y, m - 1, d + n)); return `${t.getUTCFullYear()}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())}`; };
+const wdOf = date => { const [y, m, d] = date.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d)).getUTCDay(); };
+const dd = date => +date.slice(8);
+const dayName = (date, today) => date === today ? L.today : date === addDays(today, 1) ? L.tomorrow : `${S.me.wd[LANG][wdOf(date)]}, ${dd(date)}.${date.slice(5, 7)}`;
+const catName = c => S.me.catNames[LANG][c] || c;
+const catIcon = c => S.me.catIcons[c] || "✨";
+const initial = n => esc((String(n || "?").replace(/[«»"']/g, "").trim()[0] || "?").toUpperCase());
+const avatar = (v, cls = "av") => `<div class="${cls}">${v.logo ? `<img src="${esc(v.logo)}" alt="" onerror="this.replaceWith(document.createTextNode('${initial(v.name)}'))">` : initial(v.name)}</div>`;
+const haptic = (k = "light") => { try { IN_TG && tg.HapticFeedback.impactOccurred(k); } catch {} };
+const okHaptic = () => { try { IN_TG && tg.HapticFeedback.notificationOccurred("success"); } catch {} };
+function toast(msg) { document.querySelectorAll(".toast").forEach(e => e.remove()); const d = document.createElement("div"); d.className = "toast"; d.textContent = msg; document.body.appendChild(d); setTimeout(() => d.remove(), 2800); }
+const confirmBox = msg => new Promise(res => IN_TG ? tg.showConfirm(msg, ok => res(ok)) : res(confirm(msg)));
+const openLink = u => IN_TG ? (/^https:\/\/t\.me\//.test(u) ? tg.openTelegramLink(u) : tg.openLink(u)) : window.open(u, "_blank");
+const mapUrl = v => "https://yandex.uz/maps/?text=" + encodeURIComponent([v.city, v.address].filter(Boolean).join(", "));
+
+async function api(path, opts = {}) {
+  const isBlob = opts.body instanceof Blob;
+  const r = await fetch("/api" + path, { method: opts.method || "GET",
+    headers: { Authorization: AUTH, ...(opts.body && !isBlob ? { "Content-Type": "application/json" } : {}), ...(isBlob ? { "Content-Type": opts.body.type } : {}) },
+    body: isBlob ? opts.body : opts.body ? JSON.stringify(opts.body) : undefined });
+  const d = await r.json().catch(() => ({ ok: false, error: "net" }));
+  if (!d.ok) { const e = new Error(d.error || "err"); e.code = d.error; throw e; }
+  return d;
+}
+
+const I = {
+  search: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+  pin: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
+  phone: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>',
+  clock: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  find: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/><path d="m9.5 15 2 2 3.5-3.5"/></svg>',
+  my: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z"/><path d="M14 5v12" stroke-dasharray="2 2.5"/></svg>',
+  own: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10 5.5 4h13L20 10"/><path d="M4 10a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0"/><path d="M5.5 12.5V20h13v-7.5M10 20v-4h4v4"/></svg>',
+  back: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg>',
+};
+
+// ---------- navigation: tabs + a stack of screens inside each tab
+function go(view, params = {}) { S.stack.push({ view, params }); render(); window.scrollTo(0, 0); }
+function back() { S.stack.pop(); render(); }
+function setTab(t) { S.tab = t; S.stack = []; haptic(); render(); window.scrollTo(0, 0); }
+const backBtn = () => `<button class="back" onclick="back()">${I.back}<span>${LANG === "uz" ? "Orqaga" : "Назад"}</span></button>`;
+
+function render() {
+  document.querySelectorAll(".sheet,.sheet-bg").forEach(e => e.remove());
+  const top = S.stack.at(-1);
+  if (IN_TG) { tg.BackButton.offClick(back); if (top) { tg.BackButton.onClick(back); tg.BackButton.show(); } else tg.BackButton.hide(); }
+  $("#tabs").innerHTML = top && ["book", "reg"].includes(top.view) ? "" : `<nav class="tabs">${[["find", I.find, L.tFind], ["my", I.my, L.tMy], ["own", I.own, L.tOwn]].map(([k, ic, t]) => `<button class="${S.tab === k ? "on" : ""}" onclick="setTab('${k}')">${ic}<span>${t}</span></button>`).join("")}</nav>`;
+  const v = top ? top.view : S.tab;
+  const p = top ? top.params : {};
+  ({ find: screenFind, my: screenMy, own: screenOwn, venue: screenVenue, book: screenBook, done: screenDone, reg: screenReg, panel: screenPanel })[v](p);
+}
+
+// ---------- client: find
+function screenFind() {
+  const first = esc(String(S.me.user.name || "").split(" ")[0]);
+  app.innerHTML = `
+  <div class="top"><div class="brand"><i></i>navbat</div><div class="lang">${["ru", "uz"].map(l => `<button class="${LANG === l ? "on" : ""}" onclick="setLang('${l}')">${l.toUpperCase()}</button>`).join("")}</div></div>
+  <div class="hello"><p class="mu">${L.hi(first)}</p><h1>${L.hiQ}</h1></div>
+  <div class="search">${I.search}<input id="q" type="search" placeholder="${L.search}" value="${esc(S.q)}" enterkeyhint="search" autocomplete="off"></div>
+  <div class="chips"><button class="chip ${!S.cat ? "on" : ""}" data-c="">${L.all}</button>${S.me.cats.map(c => `<button class="chip ${S.cat === c ? "on" : ""}" data-c="${c}">${catIcon(c)} ${esc(catName(c))}</button>`).join("")}</div>
+  <div id="vl"><div class="spin"></div></div>`;
+  document.querySelectorAll(".chip[data-c]").forEach(b => b.onclick = () => { S.cat = b.dataset.c || null; haptic(); document.querySelectorAll(".chip[data-c]").forEach(x => x.classList.toggle("on", x === b)); loadVenues(); });
+  let tmr; $("#q").oninput = e => { S.q = e.target.value; clearTimeout(tmr); tmr = setTimeout(loadVenues, 300); };
+  loadVenues();
+}
+let vreq = 0;
+async function loadVenues() {
+  const n = ++vreq, el = $("#vl");
+  if (!el) return;
+  try {
+    const qp = new URLSearchParams(); if (S.cat) qp.set("cat", S.cat); if (S.q.trim()) qp.set("q", S.q.trim());
+    const r = await api("/venues?" + qp);
+    if (n !== vreq || !$("#vl")) return;
+    $("#vl").innerHTML = r.venues.length ? `<div class="list">${r.venues.map(v => `<button class="vc" data-v="${v.id}">${avatar(v)}<div><b>${esc(v.name)}</b><div class="mu">${catIcon(v.category)} ${esc(catName(v.category))}${v.address ? " · " + esc(v.address) : v.city ? " · " + esc(v.city) : ""}</div></div>${v.from ? `<span class="from">${L.from(money(v.from))}</span>` : ""}</button>`).join("")}</div>`
+      : `<div class="empty"><div class="ic">🔎</div><b>${L.none}</b>${L.noneSub}</div>`;
+    document.querySelectorAll(".vc[data-v]").forEach(b => b.onclick = () => { haptic(); go("venue", { id: +b.dataset.v }); });
+  } catch { if ($("#vl")) $("#vl").innerHTML = `<div class="empty">${L.err}</div>`; }
+}
+async function setLang(l) {
+  LANG = l; L = TX[l]; document.documentElement.lang = l; haptic(); render();
+  api("/lang", { method: "POST", body: { lang: l } }).catch(() => {});
+}
+
+// ---------- client: venue card
+async function screenVenue({ id }) {
+  app.innerHTML = backBtn() + '<div class="spin"></div>';
+  let v;
+  try { v = (await api("/venues/" + id)).venue; } catch { app.innerHTML = backBtn() + `<div class="empty"><div class="ic">🏪</div><b>${L.none}</b></div>`; return; }
+  S.cache.venue = v;
+  const todayW = wdOf(v.today);
+  const order = [1, 2, 3, 4, 5, 6, 0];
+  app.innerHTML = backBtn() + `
+  <div class="vhead">${avatar(v)}<div><h1 style="font-size:26px">${esc(v.name)}</h1><p class="mu sm" style="margin-top:4px">${catIcon(v.category)} ${esc(catName(v.category))}</p></div></div>
+  ${v.description ? `<p style="margin:0 2px 14px">${esc(v.description)}</p>` : ""}
+  <div class="card meta">
+    ${v.address || v.city ? `<a href="#" id="map">${I.pin}<span>${esc([v.city, v.address].filter(Boolean).join(", "))}</span></a>` : ""}
+    ${v.phone ? `<a href="tel:${esc(v.phone.replace(/[^\d+]/g, ""))}">${I.phone}<span>${esc(v.phone)}</span></a>` : ""}
+    <div>${I.clock}<div class="wk">${order.map(d => `<span class="${d === todayW ? "now" : ""}">${S.me.wd[LANG][d]}</span><span class="${d === todayW ? "now" : ""}">${v.week[d] ? hm(v.week[d][0]) + "–" + hm(v.week[d][1]) : L.off}</span>`).join("")}</div></div>
+  </div>
+  <h3>${L.services}</h3>
+  ${!v.active ? `<div class="card mu">${L.paused}</div>` : v.services.map(s => `<button class="svc" data-s="${s.id}"><div class="n"><b>${esc(s.name)}</b><span class="mu sm">${dur(s.duration)}</span></div><span class="p">${price(s.price)}</span></button>`).join("")}`;
+  if ($("#map")) $("#map").onclick = e => { e.preventDefault(); openLink(mapUrl(v)); };
+  document.querySelectorAll(".svc[data-s]").forEach(b => b.onclick = () => { haptic(); go("book", { v, sid: +b.dataset.s }); });
+}
+
+// ---------- client: booking (service → day → time → confirm)
+async function screenBook(p) {
+  const v = p.v;
+  p.sid ??= v.services[0]?.id; p.date ??= v.days[0]; p.time ??= null;
+  const s = v.services.find(x => x.id === p.sid);
+  app.innerHTML = backBtn() + `
+  <div class="vhead" style="margin-bottom:6px">${avatar(v)}<div><h2>${esc(v.name)}</h2><p class="mu sm">${esc(s.name)} · ${dur(s.duration)} · ${price(s.price)}</p></div></div>
+  ${v.services.length > 1 ? `<div class="chips" style="margin-top:6px">${v.services.map(x => `<button class="chip ${x.id === p.sid ? "on" : ""}" data-s="${x.id}">${esc(x.name)}</button>`).join("")}</div>` : ""}
+  <h3>${L.pickDay}</h3>
+  ${v.days.length ? `<div class="dates">${v.days.map(d => `<button class="dt ${d === p.date ? "on" : ""}" data-d="${d}"><small>${d === v.today ? L.today : d === addDays(v.today, 1) ? L.tomorrow : S.me.wd[LANG][wdOf(d)]}</small><b>${dd(d)}</b></button>`).join("")}</div>` : `<div class="card mu">${L.noDays}</div>`}
+  <h3>${L.pickTime}</h3><div id="sl"><div class="spin"></div></div>
+  <div class="bar"><button class="btn" id="go" disabled>${L.chooseTime}</button></div>`;
+  document.querySelectorAll(".chip[data-s]").forEach(b => b.onclick = () => { p.sid = +b.dataset.s; p.time = null; haptic(); screenBook(p); });
+  document.querySelectorAll(".dt[data-d]").forEach(b => b.onclick = () => { p.date = b.dataset.d; p.time = null; haptic(); document.querySelectorAll(".dt").forEach(x => x.classList.toggle("on", x === b)); loadSlots(p); });
+  $(".dt.on")?.scrollIntoView({ inline: "center", block: "nearest" });
+  $("#go").onclick = () => confirmSheet(p);
+  if (p.date) loadSlots(p); else $("#sl").innerHTML = "";
+}
+async function loadSlots(p) {
+  const el = $("#sl"); el.innerHTML = '<div class="spin"></div>'; updGo(p);
+  try {
+    const r = await api(`/slots?service=${p.sid}&date=${p.date}`);
+    if (!$("#sl")) return;
+    $("#sl").innerHTML = r.slots.length ? `<div class="slots">${r.slots.map(m => `<button class="sl ${m === p.time ? "on" : ""}" data-m="${m}">${hm(m)}</button>`).join("")}</div>` : `<div class="card mu">${L.noSlots}</div>`;
+    document.querySelectorAll(".sl").forEach(b => b.onclick = () => { p.time = +b.dataset.m; haptic(); document.querySelectorAll(".sl").forEach(x => x.classList.toggle("on", x === b)); updGo(p); });
+  } catch { $("#sl").innerHTML = `<div class="card mu">${L.err}</div>`; }
+}
+function updGo(p) { const b = $("#go"); if (!b) return; b.disabled = p.time == null; b.textContent = p.time == null ? L.chooseTime : L.bookAt(hm(p.time)); }
+
+function sheet(html) {
+  const bg = document.createElement("div"); bg.className = "sheet-bg";
+  const sh = document.createElement("div"); sh.className = "sheet"; sh.innerHTML = '<div class="grab"></div>' + html;
+  const close = () => { bg.remove(); sh.remove(); };
+  bg.onclick = close; document.body.append(bg, sh);
+  return { el: sh, close };
+}
+function confirmSheet(p) {
+  const v = p.v, s = v.services.find(x => x.id === p.sid);
+  const sh = sheet(`<h2>${L.confirm}</h2>
+    <div class="card" style="margin:14px 0"><div class="rowx"><div><b>${esc(s.name)}</b><div class="mu sm">${esc(v.name)}</div></div><div style="text-align:right"><b style="font-size:22px;color:var(--or)">${hm(p.time)}</b><div class="mu sm">${dayName(p.date, v.today)}</div></div></div></div>
+    <label class="f"><span>${L.yourName}</span><input class="in" id="nm" value="${esc(S.me.user.name || "")}" maxlength="80" autocomplete="name"></label>
+    <label class="f"><span>${L.yourPhone}</span><input class="in" id="ph" type="tel" inputmode="tel" value="${esc(S.me.user.phone || "")}" placeholder="+998 90 123 45 67" maxlength="20"></label>
+    ${IN_TG && tg.requestContact && !S.me.user.phone ? `<button class="btn ghost sm" id="share" style="width:100%;margin:-2px 0 14px">📱 ${L.sharePhone}</button>` : ""}
+    <button class="btn" id="ok">${L.book}</button>`);
+  if ($("#share")) $("#share").onclick = () => tg.requestContact((ok, res) => { const ph = res?.responseUnsafe?.contact?.phone_number; if (ok && ph) { $("#ph").value = (ph.startsWith("+") ? "" : "+") + ph; haptic(); } });
+  $("#ok").onclick = async () => {
+    const b = $("#ok"); b.disabled = true;
+    try {
+      const name = $("#nm").value.trim(), phone = $("#ph").value.trim();
+      const r = await api("/book", { method: "POST", body: { service: p.sid, date: p.date, start: p.time, name, phone } });
+      if (phone) S.me.user.phone = phone; if (name) S.me.user.name = name;
+      okHaptic(); sh.close();
+      S.stack = S.stack.filter(x => x.view !== "book");
+      go("done", { v, s, date: p.date, time: p.time, id: r.id });
+    } catch (e) {
+      b.disabled = false;
+      const msg = { taken: L.eTaken, mine: L.eMine, limit: L.eLimit, phone: L.ePhone }[e.code] || L.err;
+      toast(msg);
+      if (e.code === "taken") { sh.close(); p.time = null; loadSlots(p); }
+    }
+  };
+}
+function ticket(v, sName, date, time, today) {
+  return `<div class="ticket"><div class="t1"><div class="lbl">${L.when}</div><div class="time">${hm(time)}</div><div style="margin-top:6px;font-weight:600">${dayName(date, today)}</div></div>
+  <div class="t2"><div class="row"><div><div class="lbl">${L.where}</div><b>${esc(v.name || v.venue)}</b></div><div style="text-align:right"><div class="lbl">${L.what}</div><b>${esc(sName)}</b></div></div>${v.address ? `<div style="margin-top:10px;opacity:.9" class="sm">${esc(v.address)}</div>` : ""}</div></div>`;
+}
+function screenDone({ v, s, date, time }) {
+  app.innerHTML = `<div style="padding-top:28px"><p class="mu" style="margin:0 2px 6px">✓ ${L.done}</p><h1 style="margin:0 2px 18px">${L.booked}</h1>${ticket(v, s.name, date, time, v.today)}
+  <p class="mu sm" style="margin:16px 2px 20px">${L.bookedSub}</p>
+  <button class="btn ink" onclick="setTab('my')">${L.toMy}</button></div>`;
+}
+
+// ---------- client: my bookings
+async function screenMy() {
+  app.innerHTML = `<div class="top"><h1>${L.myTitle}</h1></div><div class="spin"></div>`;
+  let r;
+  try { r = await api("/my"); } catch { app.innerHTML = `<div class="empty">${L.err}</div>`; return; }
+  const today = S.me.today;
+  const st = b => b.status === "cancelled_client" ? L.stCancC : b.status === "cancelled_venue" ? L.stCancV : L.stDone;
+  app.innerHTML = `<div class="top"><h1>${L.myTitle}</h1></div>
+  ${r.upcoming.length ? r.upcoming.map(b => `<div style="margin-bottom:14px">${ticket(b, b.service, b.date, b.start, today)}
+    <div style="display:flex;gap:8px;margin-top:8px"><button class="pill or" data-open="${b.venueId}">${esc(b.venue)} →</button>${b.canCancel ? `<button class="pill red" data-x="${b.id}">${L.cancel}</button>` : ""}</div></div>`).join("")
+    : `<div class="empty"><div class="ic">🎟️</div><b>${L.myNone}</b>${L.myNoneSub}<div style="margin-top:18px"><button class="btn sm" style="margin:0 auto" onclick="setTab('find')">${L.findBtn}</button></div></div>`}
+  ${r.history.length ? `<h3>${L.history}</h3>${r.history.map(b => `<div class="bk past"><div class="tm">${hm(b.start)}<small>${dd(b.date)}.${b.date.slice(5, 7)}</small></div><div><b>${esc(b.venue)}</b><div class="mu sm">${esc(b.service)} · ${st(b)}</div></div></div>`).join("")}` : ""}`;
+  document.querySelectorAll("[data-open]").forEach(b => b.onclick = () => go("venue", { id: +b.dataset.open }));
+  document.querySelectorAll("[data-x]").forEach(b => b.onclick = async () => {
+    if (!(await confirmBox(L.cancelQ))) return;
+    try { await api(`/my/${b.dataset.x}/cancel`, { method: "POST" }); toast(L.cancelled); haptic("medium"); screenMy(); } catch { toast(L.err); }
+  });
+}
+
+// ---------- owner
+async function screenOwn() {
+  app.innerHTML = `<div class="top"><h1>${L.tOwn}</h1></div><div class="spin"></div>`;
+  let r;
+  try { r = await api("/owner"); } catch { app.innerHTML = `<div class="empty">${L.err}</div>`; return; }
+  if (!r.venues.length) {
+    app.innerHTML = `<div class="top"><h1>${L.ownTitle}</h1></div>
+    <div class="hero-own"><h2>${L.ownPitch}</h2><ul style="margin-top:16px"><li>${L.ownL1}</li><li>${L.ownL2}</li><li>${L.ownL3}</li></ul><button class="btn" onclick="go('reg')">${L.addVenue}</button></div>`;
+    return;
+  }
+  if (r.venues.length === 1 && !S.ownListSeen) { S.stack = [{ view: "panel", params: { id: r.venues[0].id, seg: "book" } }]; S.ownListSeen = true; return render(); }
+  app.innerHTML = `<div class="top"><h1>${L.myVenues}</h1></div><div class="list">${r.venues.map(v => `<button class="vc" data-p="${v.id}">${avatar(v)}<div><b>${esc(v.name)}</b><div class="mu">${catIcon(v.category)} ${esc(catName(v.category))}</div></div><span class="${v.active ? "from" : "badge off"}">${v.today} ${L.todayN}</span></button>`).join("")}</div>
+  ${r.venues.length < r.max ? `<div style="margin-top:14px"><button class="btn line" onclick="go('reg')">${L.addMore}</button></div>` : ""}`;
+  document.querySelectorAll("[data-p]").forEach(b => b.onclick = () => go("panel", { id: +b.dataset.p, seg: "book" }));
+}
+
+async function screenPanel(p) {
+  if (!p.v || p.reload) {
+    app.innerHTML = (S.stack.length > 1 ? backBtn() : "") + '<div class="spin"></div>';
+    try { p.v = (await api("/owner/v/" + p.id)).venue; p.reload = false; } catch { app.innerHTML = backBtn() + `<div class="empty">${L.err}</div>`; return; }
+    p.date ??= p.v.today;
+  }
+  const v = p.v;
+  const cnt = Object.fromEntries(v.upcoming.map(x => [x.date, x.n]));
+  const week = v.upcoming.filter(x => x.date < addDays(v.today, 7)).reduce((a, x) => a + x.n, 0);
+  app.innerHTML = `${S.stack.length > 1 ? backBtn() : '<div style="height:14px"></div>'}
+  <div class="vhead">${avatar(v)}<div style="flex:1;min-width:0"><h2 style="font-size:22px">${esc(v.name)}</h2><div style="margin-top:6px;display:flex;gap:6px;align-items:center"><span class="badge ${v.active ? "" : "off"}">${v.active ? "● " + L.accepting : L.pausedS}</span></div></div></div>
+  <div style="display:flex;gap:8px;margin-bottom:4px"><button class="pill or" id="shareV">↗ ${L.share}</button><button class="pill" id="qrV">${L.qr}</button></div>
+  <div class="stat"><div><b>${cnt[v.today] || 0}</b><span>${L.statToday}</span></div><div><b>${week}</b><span>${L.statWeek}</span></div><div><b>${v.services.length}</b><span>${L.statSvc}</span></div></div>
+  <div class="seg" style="margin-top:12px">${[["book", L.segBook], ["svc", L.segSvc], ["set", L.segSet]].map(([k, t]) => `<button class="${p.seg === k ? "on" : ""}" data-seg="${k}">${t}</button>`).join("")}</div>
+  <div id="seg"></div>`;
+  document.querySelectorAll("[data-seg]").forEach(b => b.onclick = () => { p.seg = b.dataset.seg; haptic(); screenPanel(p); });
+  $("#shareV").onclick = () => openLink("https://t.me/share/url?url=" + encodeURIComponent(v.link) + "&text=" + encodeURIComponent(v.name));
+  $("#qrV").onclick = () => {
+    const sh = sheet(`<h2>${L.qr}</h2><img class="qr" src="${esc(v.qr)}" alt="QR"><p class="mu sm" style="text-align:center;word-break:break-all;margin-bottom:14px">${esc(v.link)}</p>
+      <button class="btn" id="cp">${L.copy}</button><div style="height:8px"></div><button class="btn line" id="card">${L.printCard}</button>`);
+    $("#cp").onclick = async () => { try { await navigator.clipboard.writeText(v.link); toast(L.copied); } catch { toast(v.link); } };
+    $("#card").onclick = () => openLink(v.card);
+  };
+  if (p.seg === "book") segBook(p, cnt);
+  else if (p.seg === "svc") segSvc(p);
+  else segSet(p);
+}
+
+async function segBook(p, cnt) {
+  const v = p.v, el = $("#seg");
+  const days = Array.from({ length: Math.max(14, v.horizon) }, (_, i) => addDays(v.today, i - 1));
+  el.innerHTML = `<div class="dates">${days.map(d => `<button class="dt ${d === p.date ? "on" : ""} ${v.week[wdOf(d)] && !v.closed.includes(d) ? "" : "off"}" data-d="${d}">${cnt[d] ? `<span class="dot">${cnt[d]}</span>` : ""}<small>${d === v.today ? L.today : S.me.wd[LANG][wdOf(d)]}</small><b>${dd(d)}</b></button>`).join("")}</div><div id="dl" style="margin-top:14px"><div class="spin"></div></div>`;
+  document.querySelectorAll(".dt[data-d]").forEach(b => b.onclick = () => { p.date = b.dataset.d; haptic(); document.querySelectorAll(".dt").forEach(x => x.classList.toggle("on", x === b)); loadDay(p); });
+  $(".dt.on")?.scrollIntoView({ inline: "center", block: "nearest" });
+  loadDay(p);
+}
+async function loadDay(p) {
+  const el = $("#dl"); if (!el) return; el.innerHTML = '<div class="spin"></div>';
+  try {
+    const r = await api(`/owner/v/${p.id}/day?date=${p.date}`);
+    if (!$("#dl") || r.date !== p.date) return;
+    $("#dl").innerHTML = r.bookings.length ? r.bookings.map(b => `<div class="bk"><div class="tm">${hm(b.start)}<small>${hm(b.end)}</small></div><div><b>${esc(b.service)}</b><div class="sm">${esc(b.name || L.client)}${b.phone ? ` · <span class="mu">${esc(b.phone)}</span>` : ""}</div>
+      <div class="acts">${b.phone ? `<a class="pill" href="tel:${esc(b.phone.replace(/[^\d+]/g, ""))}">${L.call}</a>` : ""}${b.username ? `<button class="pill" data-tgu="${esc(b.username)}">${L.write}</button>` : ""}${b.canCancel ? `<button class="pill red" data-ox="${b.id}">${L.cancel}</button>` : ""}</div></div></div>`).join("")
+      : `<div class="empty" style="padding:30px 10px"><div class="ic">${r.open ? "☕" : "🌙"}</div><b>${r.open ? L.dayEmpty : L.dayOff}</b></div>`;
+    document.querySelectorAll("[data-tgu]").forEach(b => b.onclick = () => openLink("https://t.me/" + b.dataset.tgu));
+    document.querySelectorAll("[data-ox]").forEach(b => b.onclick = async () => {
+      if (!(await confirmBox(L.cancelQ))) return;
+      try { await api(`/owner/booking/${b.dataset.ox}/cancel`, { method: "POST" }); toast(L.cancelled); haptic("medium"); p.reload = true; screenPanel(p); } catch { toast(L.err); }
+    });
+  } catch { if ($("#dl")) $("#dl").innerHTML = `<div class="card mu">${L.err}</div>`; }
+}
+
+const DURS = [10, 15, 20, 30, 40, 45, 60, 75, 90, 120, 150, 180, 240];
+function svcForm(s = {}) {
+  const d = s.duration || 30;
+  const opts = [...new Set([...DURS, d])].sort((a, b) => a - b);
+  return `<label class="f"><span>${L.svcName}</span><input class="in" id="sn" value="${esc(s.name || "")}" maxlength="60"></label>
+  <div class="two"><label class="f"><span>${L.svcDur}</span><select class="in" id="sd">${opts.map(x => `<option value="${x}" ${x === d ? "selected" : ""}>${dur(x)}</option>`).join("")}</select></label>
+  <label class="f"><span>${L.svcPrice}</span><input class="in" id="sp" inputmode="numeric" value="${s.price ? money(s.price) : ""}" placeholder="50 000"></label></div>`;
+}
+const readSvc = () => ({ name: $("#sn").value.trim(), duration: +$("#sd").value, price: +($("#sp").value.replace(/\D/g, "") || 0) });
+
+function segSvc(p) {
+  const v = p.v, el = $("#seg");
+  el.innerHTML = `<div class="card">${v.services.map(s => `<div class="si" data-e="${s.id}"><div><b>${esc(s.name)}</b><div class="mu sm">${dur(s.duration)}</div></div><b>${price(s.price)}</b></div>`).join("")}</div>
+  <div style="margin-top:12px"><button class="btn ghost" id="addS">${L.addSvc}</button></div>`;
+  const open = s => {
+    const sh = sheet(`<h2 style="margin-bottom:14px">${s ? L.editSvc : L.newSvc}</h2>${svcForm(s || {})}<button class="btn" id="svS">${L.save}</button>${s ? `<button class="btn red" id="dlS">${L.del}</button>` : ""}`);
+    $("#svS").onclick = async () => {
+      const body = readSvc(); if (body.name.length < 2) return toast(L.svcName);
+      try { s ? await api(`/owner/v/${v.id}/services/${s.id}`, { method: "PUT", body }) : await api(`/owner/v/${v.id}/services`, { method: "POST", body }); okHaptic(); sh.close(); toast(L.saved); p.reload = true; screenPanel(p); } catch { toast(L.err); }
+    };
+    if (s) $("#dlS").onclick = async () => {
+      if (!(await confirmBox(L.delSvcQ))) return;
+      try { await api(`/owner/v/${v.id}/services/${s.id}`, { method: "DELETE" }); sh.close(); p.reload = true; screenPanel(p); } catch (e) { toast(e.code === "last" ? L.lastSvc : L.err); }
+    };
+  };
+  document.querySelectorAll("[data-e]").forEach(r => r.onclick = () => open(v.services.find(s => s.id === +r.dataset.e)));
+  $("#addS").onclick = () => open(null);
+}
+
+function weekEditor(w) {
+  return [1, 2, 3, 4, 5, 6, 0].map(d => `<div class="day" data-wd="${d}"><b>${S.me.wd[LANG][d]}</b><div class="hrs">${w[d] ? `<input class="in" type="time" value="${hm(w[d][0])}" data-a><span class="mu">–</span><input class="in" type="time" value="${hm(Math.min(w[d][1], 1439))}" data-b>` : `<span class="mu sm">${L.off}</span>`}</div><button class="sw ${w[d] ? "on" : ""}" type="button" aria-label="${L.dayOn}"></button></div>`).join("");
+}
+function bindWeek(root, w) {
+  root.querySelectorAll(".day").forEach(row => {
+    const d = +row.dataset.wd;
+    row.querySelector(".sw").onclick = () => { w[d] = w[d] ? null : (Object.values(w).find(Boolean) || [540, 1080]).slice(); haptic(); root.innerHTML = weekEditor(w); bindWeek(root, w); };
+    const a = row.querySelector("[data-a]"), b = row.querySelector("[data-b]");
+    if (a) a.onchange = () => { const x = toMin(a.value); if (x != null) w[d][0] = x; };
+    if (b) b.onchange = () => { const x = toMin(b.value); if (x != null) w[d][1] = x === 0 ? 1440 : x; };
+  });
+}
+const sel = (id, list, cur, label) => `<select class="in" id="${id}">${list.map(x => `<option value="${x}" ${+x === +cur ? "selected" : ""}>${label(x)}</option>`).join("")}</select>`;
+const catOpts = cur => S.me.cats.map(c => `<option value="${c}" ${c === cur ? "selected" : ""}>${catIcon(c)} ${esc(catName(c))}</option>`).join("");
+
+function segSet(p) {
+  const v = p.v, el = $("#seg");
+  const w = JSON.parse(JSON.stringify(v.week));
+  let closed = [...v.closed];
+  el.innerHTML = `
+  <h3>${L.info}</h3><div class="card">
+    <div class="rowx" style="margin-bottom:14px">${avatar(v)}<div style="display:flex;gap:6px"><button class="pill or" id="lgU">${L.logoUp}</button>${v.logo ? `<button class="pill" id="lgD">${L.logoDel}</button>` : ""}</div></div>
+    <label class="f"><span>${L.name}</span><input class="in" id="fN" value="${esc(v.name)}" maxlength="60"></label>
+    <label class="f"><span>${L.cat}</span><select class="in" id="fC">${catOpts(v.category)}</select></label>
+    <div class="two"><label class="f"><span>${L.city}</span><input class="in" id="fT" value="${esc(v.city || "")}" maxlength="40"></label><label class="f"><span>${L.phone}</span><input class="in" id="fP" type="tel" value="${esc(v.phone || "")}" maxlength="20"></label></div>
+    <label class="f"><span>${L.address}</span><input class="in" id="fA" value="${esc(v.address || "")}" maxlength="110"></label>
+    <label class="f"><span>${L.desc}</span><textarea class="in" id="fD" maxlength="300">${esc(v.description || "")}</textarea></label>
+    <button class="btn ink" id="svI">${L.save}</button></div>
+  <h3>${L.week}</h3><div class="card"><div id="wk">${weekEditor(w)}</div>
+    <div class="day brkrow" style="border-top:1px solid var(--line);padding-top:12px;margin-top:2px"><b>${L.brk}</b><div class="hrs" id="brkH">${v.breakStart != null ? `<input class="in" type="time" id="bA" value="${hm(v.breakStart)}"><span class="mu">–</span><input class="in" type="time" id="bB" value="${hm(v.breakEnd)}">` : `<span class="mu sm">—</span>`}</div><button class="sw ${v.breakStart != null ? "on" : ""}" id="brkS" type="button" aria-label="${L.brk}"></button></div>
+    <div style="height:14px"></div><button class="btn ink" id="svW">${L.save}</button></div>
+  <h3>${L.rules}</h3><div class="card">
+    <div class="rowx" style="margin-bottom:14px"><span>${L.cap}</span><div class="step"><button id="cM">−</button><b id="cV">${v.capacity}</b><button id="cP">+</button></div></div>
+    <div class="two"><label class="f"><span>${L.step}</span>${sel("rS", [15, 20, 30, 45, 60], v.step, x => `${x} ${L.min}`)}</label><label class="f"><span>${L.horizon}</span>${sel("rH", [7, 14, 30, 60], v.horizon, x => `${x} ${L.days}`)}</label></div>
+    <label class="f"><span>${L.lead}</span>${sel("rL", [0, 15, 60, 120, 1440], v.lead, L.leadM)}</label>
+    <label class="f"><span>${L.own}</span><input class="in" id="rO" value="${esc(v.slots.map(hm).join(", "))}" placeholder="10:00, 11:30, 14:00"><span class="mu xs" style="display:block;margin:6px 2px 0">${L.ownHint}</span></label>
+    <button class="btn ink" id="svR">${L.save}</button></div>
+  <h3>${L.closed}</h3><div class="card"><p class="mu sm" style="margin-bottom:10px">${L.closedHint}</p>
+    <div class="rowx"><input class="in" type="date" id="cD" min="${v.today}"><button class="btn sm ink" id="cAdd">${L.add}</button></div><div class="dchips" id="cL"></div></div>
+  <div style="margin-top:18px;display:grid;gap:4px"><button class="btn line" id="pause">${v.active ? L.pause : L.resume}</button><button class="btn red" id="delV">${L.delVenue}</button></div>`;
+  const put = async (body, msg = L.saved) => {
+    try { const r = await api("/owner/v/" + v.id, { method: "PUT", body }); Object.assign(v, r.venue); okHaptic(); toast(r.clash ? L.clash(r.clash) : msg); return true; }
+    catch (e) { toast(e.code === "phone" ? L.ePhone : e.code === "name" ? L.name : L.err); return false; }
+  };
+  $("#svI").onclick = () => put({ name: $("#fN").value, category: $("#fC").value, city: $("#fT").value, address: $("#fA").value, phone: $("#fP").value, description: $("#fD").value });
+  bindWeek($("#wk"), w);
+  let brk = v.breakStart != null ? [v.breakStart, v.breakEnd] : null;
+  const drawBrk = () => { $("#brkH").innerHTML = brk ? `<input class="in" type="time" id="bA" value="${hm(brk[0])}"><span class="mu">–</span><input class="in" type="time" id="bB" value="${hm(brk[1])}">` : `<span class="mu sm">—</span>`; $("#brkS").classList.toggle("on", !!brk); if (brk) { $("#bA").onchange = e => brk[0] = toMin(e.target.value) ?? brk[0]; $("#bB").onchange = e => brk[1] = toMin(e.target.value) ?? brk[1]; } };
+  $("#brkS").onclick = () => { brk = brk ? null : [780, 840]; haptic(); drawBrk(); }; drawBrk();
+  $("#svW").onclick = () => put({ week: w, break: brk });
+  let cap = v.capacity;
+  $("#cM").onclick = () => { cap = Math.max(1, cap - 1); $("#cV").textContent = cap; haptic(); };
+  $("#cP").onclick = () => { cap = Math.min(50, cap + 1); $("#cV").textContent = cap; haptic(); };
+  $("#svR").onclick = () => {
+    const raw = $("#rO").value.trim(), slots = raw ? raw.split(/[,;\s]+/).filter(Boolean).map(x => toMin(x.replace(".", ":").replace(/^(\d{1,2})$/, "$1:00"))) : [];
+    if (slots.some(x => x == null)) return toast(L.ownHint);
+    put({ capacity: cap, step: +$("#rS").value, horizon: +$("#rH").value, lead: +$("#rL").value, slots });
+  };
+  const drawClosed = () => { $("#cL").innerHTML = closed.map(d => `<button class="pill" data-cd="${d}">${dd(d)}.${d.slice(5, 7)} ✕</button>`).join(""); document.querySelectorAll("[data-cd]").forEach(b => b.onclick = async () => { closed = closed.filter(x => x !== b.dataset.cd); if (await put({ closed })) drawClosed(); }); };
+  drawClosed();
+  $("#cAdd").onclick = async () => { const d = $("#cD").value; if (!d || closed.includes(d)) return; closed = [...closed, d].sort(); if (await put({ closed })) { drawClosed(); $("#cD").value = ""; } };
+  $("#pause").onclick = async () => { if (await put({ active: !v.active })) { p.reload = true; screenPanel(p); } };
+  $("#delV").onclick = async () => {
+    if (!(await confirmBox(L.delVenueQ))) return;
+    try { await api("/owner/v/" + v.id, { method: "DELETE" }); toast(L.deletedV); S.ownListSeen = true; setTab("own"); } catch { toast(L.err); }
+  };
+  $("#lgU").onclick = () => { const f = $("#file"); f.value = ""; f.onchange = async () => { const file = f.files[0]; if (!file) return; toast("⏳"); try { const blob = await shrink(file, 800); const r = await api(`/owner/v/${v.id}/logo`, { method: "POST", body: blob }); v.logo = r.logo; okHaptic(); toast(L.saved); screenPanel(p); } catch { toast(L.err); } }; f.click(); };
+  if ($("#lgD")) $("#lgD").onclick = async () => { try { await api(`/owner/v/${v.id}/logo`, { method: "DELETE" }); v.logo = null; screenPanel(p); } catch { toast(L.err); } };
+}
+async function shrink(file, max) {
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(bmp, 0, 0, c.width, c.height);
+  return new Promise(r => c.toBlob(r, "image/jpeg", 0.88));
+}
+
+// ---------- owner: registration
+function screenReg(p) {
+  p.d ??= { name: "", category: "barber", city: "", address: "", phone: "", description: "", capacity: 1, week: { 1: [540, 1080], 2: [540, 1080], 3: [540, 1080], 4: [540, 1080], 5: [540, 1080], 6: [600, 1080], 0: null }, services: [{ name: "", duration: 30, price: 0 }] };
+  const d = p.d;
+  app.innerHTML = backBtn() + `<h1 style="margin:4px 2px 4px">${L.regTitle}</h1>
+  <h3>${L.info}</h3><div class="card">
+    <label class="f"><span>${L.name}</span><input class="in" id="gN" value="${esc(d.name)}" maxlength="60" placeholder="Barber Bro"></label>
+    <label class="f"><span>${L.cat}</span><select class="in" id="gC">${catOpts(d.category)}</select></label>
+    <div class="two"><label class="f"><span>${L.city}</span><input class="in" id="gT" value="${esc(d.city)}" maxlength="40" placeholder="Toshkent"></label><label class="f"><span>${L.phone}</span><input class="in" id="gP" type="tel" value="${esc(d.phone)}" maxlength="20" placeholder="+998"></label></div>
+    <label class="f"><span>${L.address}</span><input class="in" id="gA" value="${esc(d.address)}" maxlength="110"></label>
+    <label class="f" style="margin:0"><span>${L.desc}</span><textarea class="in" id="gD" maxlength="300">${esc(d.description)}</textarea></label></div>
+  <h3>${L.regSvc}</h3><p class="mu sm" style="margin:-4px 2px 10px">${L.regSvcHint}</p><div id="gS"></div>
+  <button class="btn ghost" id="gAdd" style="margin-top:8px">${L.addSvc}</button>
+  <h3>${L.week}</h3><div class="card"><div id="gW">${weekEditor(d.week)}</div></div>
+  <h3>${L.rules}</h3><div class="card"><div class="rowx"><span>${L.cap}</span><div class="step"><button id="gM">−</button><b id="gV">${d.capacity}</b><button id="gPl">+</button></div></div></div>
+  <div style="height:16px"></div>
+  <div class="bar"><button class="btn" id="gGo">${L.create}</button></div>`;
+  const sync = () => { d.name = $("#gN").value; d.category = $("#gC").value; d.city = $("#gT").value; d.address = $("#gA").value; d.phone = $("#gP").value; d.description = $("#gD").value; };
+  const drawS = () => {
+    $("#gS").innerHTML = d.services.map((s, i) => `<div class="card" data-i="${i}" style="padding:14px 14px 4px"><label class="f"><span>${L.svcName}</span><input class="in" data-k="name" value="${esc(s.name)}" maxlength="60"></label>
+      <div class="two"><label class="f"><span>${L.svcDur}</span><select class="in" data-k="duration">${DURS.map(x => `<option value="${x}" ${x === s.duration ? "selected" : ""}>${dur(x)}</option>`).join("")}</select></label><label class="f"><span>${L.svcPrice}</span><input class="in" data-k="price" inputmode="numeric" value="${s.price ? money(s.price) : ""}" placeholder="50 000"></label></div>
+      ${d.services.length > 1 ? `<button class="btn red" data-rm="${i}" style="height:36px;margin:-4px 0 8px">${L.del}</button>` : ""}</div>`).join("");
+    $("#gS").querySelectorAll("[data-i]").forEach(c => c.querySelectorAll("[data-k]").forEach(inp => inp.oninput = inp.onchange = () => { const s = d.services[+c.dataset.i]; s[inp.dataset.k] = inp.dataset.k === "name" ? inp.value : +inp.value.replace(/\D/g, "") || 0; }));
+    $("#gS").querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { d.services.splice(+b.dataset.rm, 1); drawS(); });
+  };
+  drawS();
+  $("#gAdd").onclick = () => { d.services.push({ name: "", duration: 30, price: 0 }); drawS(); $("#gS").lastElementChild.querySelector("input").focus(); };
+  bindWeek($("#gW"), d.week);
+  $("#gM").onclick = () => { d.capacity = Math.max(1, d.capacity - 1); $("#gV").textContent = d.capacity; haptic(); };
+  $("#gPl").onclick = () => { d.capacity = Math.min(50, d.capacity + 1); $("#gV").textContent = d.capacity; haptic(); };
+  $("#gGo").onclick = async () => {
+    sync();
+    const services = d.services.filter(s => s.name.trim().length >= 2);
+    if (d.name.trim().length < 2 || !services.length) return toast(L.need);
+    const b = $("#gGo"); b.disabled = true;
+    try {
+      const r = await api("/owner/venues", { method: "POST", body: { ...d, services } });
+      okHaptic(); S.ownListSeen = false; S.tab = "own";
+      S.stack = [{ view: "panel", params: { id: r.id, seg: "book" } }];
+      render(); toast(L.created);
+    } catch (e) { b.disabled = false; toast(e.code === "phone" ? L.ePhone : e.code === "max" ? "max 5" : L.err); }
+  };
+}
+
+// ---------- start
+(async function boot() {
+  try {
+    S.me = await api("/me");
+    LANG = S.me.user.lang === "uz" ? "uz" : "ru"; L = TX[LANG]; document.documentElement.lang = LANG;
+    const sp = IN_TG ? String(tg.initDataUnsafe.start_param || "") : "";
+    const m = location.hash.match(/v=(\d+)/) || sp.match(/^v(\d+)$/);
+    if (m) { S.stack = [{ view: "venue", params: { id: +m[1] } }]; }
+    else if (/own/.test(location.hash) || sp === "own") S.tab = "own";
+    else if (/my/.test(location.hash) || sp === "my") S.tab = "my";
+    render();
+  } catch (e) {
+    app.innerHTML = `<div class="empty" style="padding-top:30vh"><div class="ic">🔒</div><b>Navbat</b>${e.code === "auth" ? "Откройте приложение через бота в Telegram" : "Ошибка загрузки"}</div>`;
+  }
+})();
+</script>
+</body>
+</html>

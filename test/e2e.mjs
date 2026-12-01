@@ -58,7 +58,8 @@ console.log("✔ admin chat bound");
 
 // ---- owner registers a venue
 out = await msg(OWNER, "Ali", "/start"); c = last(out, OWNER); has(c, /Выберите язык/);
-out = await press(OWNER, "Ali", "L:ru"); has(last(out, OWNER), /Привет, Ali/);
+out = await press(OWNER, "Ali", "L:ru"); c = shown(out).filter(x => x.chat_id === OWNER); has(c.at(-2), /Привет, Ali/); has(c.at(-1), /приложении/);
+assert.ok(buttons(c.at(-1)).some(b => b.web_app?.url?.endsWith("/app")), "no Mini App button");
 out = await msg(OWNER, "Ali", "🏪 Моё заведение"); c = last(out, OWNER); has(c, /нет заведения/);
 out = await press(OWNER, "Ali", find(c, /Добавить/)); has(last(out, OWNER), /Шаг 1/);
 out = await msg(OWNER, "Ali", "B"); has(last(out, OWNER), /от 2 до 60/);                 // too short
