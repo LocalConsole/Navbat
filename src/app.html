@@ -14,6 +14,7 @@
 html,body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.45 Onest,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
 body{padding:0 16px calc(92px + env(safe-area-inset-bottom));min-height:100svh}
 button,input,select,textarea{font:inherit;color:inherit}
+a{color:inherit}
 button{cursor:pointer}
 h1{font-size:30px;line-height:1.05;letter-spacing:-.03em;font-weight:800;margin:0}
 h2{font-size:20px;letter-spacing:-.02em;font-weight:700;margin:0}
@@ -45,7 +46,7 @@ p{margin:0}
 .vc .mu{font-size:13.5px;margin-top:2px;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
 .from{font-size:13px;font-weight:600;color:var(--oink);background:var(--soft);padding:5px 9px;border-radius:99px;white-space:nowrap}
 .empty{text-align:center;padding:42px 20px;color:var(--mu)}
-.empty .ic{width:64px;height:64px;border-radius:22px;background:var(--soft);color:var(--or);display:grid;place-items:center;margin:0 auto 14px;font-size:30px}
+.empty .ic{width:64px;height:64px;border-radius:22px;background:var(--soft);color:var(--or);display:grid;place-items:center;margin:0 auto 14px}
 .empty b{display:block;color:var(--ink);font-size:17px;margin-bottom:4px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;box-shadow:var(--sh)}
 .card+.card{margin-top:10px}
@@ -144,12 +145,18 @@ input[type=time]::-webkit-calendar-picker-indicator{display:none}
 @keyframes drop{from{opacity:0;transform:translate(-50%,-8px)}}
 .spin{width:22px;height:22px;border-radius:50%;border:2.5px solid var(--soft);border-top-color:var(--or);animation:s .7s linear infinite;margin:28px auto}
 @keyframes s{to{transform:rotate(360deg)}}
-.stat{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0 4px}
-.stat div{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px}
-.stat b{display:block;font-size:24px;font-weight:800;letter-spacing:-.03em}
-.stat span{font-size:12.5px;color:var(--mu)}
+.sum{font-size:14.5px;color:var(--mu);margin:14px 2px 2px;display:flex;flex-wrap:wrap;gap:4px 14px}
+.sum b{color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}
 .badge{font-size:12px;font-weight:700;padding:4px 9px;border-radius:99px;background:var(--soft);color:var(--oink)}
 .badge.off{background:var(--line);color:var(--mu)}
+.badge.live::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin-right:6px;vertical-align:1px}
+::selection{background:var(--soft);color:var(--ink)}
+input,textarea{caret-color:var(--or)}
+:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.in:focus-visible{outline:0}
+svg{flex:none}
+.mu svg,.sm svg,.pill svg{vertical-align:-3px}
+.ok-ic{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--or);color:#fff;margin-right:8px;vertical-align:-5px}
 .qr{display:block;width:180px;height:180px;margin:6px auto 12px;border-radius:16px;background:#fff;padding:8px}
 .hero-own{background:var(--ink);color:var(--bg);border-radius:26px;padding:24px 20px;margin-top:6px}
 .hero-own h2{font-size:26px;line-height:1.1;letter-spacing:-.03em}
@@ -259,7 +266,27 @@ const wdOf = date => { const [y, m, d] = date.split("-").map(Number); return new
 const dd = date => +date.slice(8);
 const dayName = (date, today) => date === today ? L.today : date === addDays(today, 1) ? L.tomorrow : `${S.me.wd[LANG][wdOf(date)]}, ${dd(date)}.${date.slice(5, 7)}`;
 const catName = c => S.me.catNames[LANG][c] || c;
-const catIcon = c => S.me.catIcons[c] || "✨";
+const ic = (p, size = 18, w = 1.8) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const CI = {
+  barber: '<circle cx="6" cy="6" r="2.6"/><circle cx="6" cy="18" r="2.6"/><path d="M8 7.6 20 19M8 16.4 20 5"/>',
+  beauty: '<path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9z"/><path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/>',
+  nails: '<path d="M8.5 10.5h7l.8 9.5H7.7z"/><path d="M10.5 10.5V4h3v6.5"/>',
+  auto: '<path d="M4 16v-3.5L6 8h12l2 4.5V16z"/><path d="M4 12.5h16"/><circle cx="8" cy="16.5" r="1.6"/><circle cx="16" cy="16.5" r="1.6"/>',
+  health: '<path d="M9.5 4h5v5.5H20v5h-5.5V20h-5v-5.5H4v-5h5.5z"/>',
+  edu: '<path d="M4 5.5C6.5 4.5 9.5 4.5 12 6c2.5-1.5 5.5-1.5 8-.5V19c-2.5-1-5.5-1-8 .5-2.5-1.5-5.5-1.5-8-.5z"/><path d="M12 6v13.5"/>',
+  sport: '<path d="M6.5 7v10M3.5 9.5v5M17.5 7v10M20.5 9.5v5M6.5 12h11"/>',
+  other: '<circle cx="6.5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="17.5" cy="12" r="1.4"/>',
+};
+const EI = {
+  cup: '<path d="M4 9h13v4a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6z"/><path d="M17 11h1.5a2.5 2.5 0 0 1 0 5H17"/><path d="M8.5 3.5v2.5M12.5 3.5v2.5"/>',
+  moon: '<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/>',
+  lock: '<rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>',
+  out: '<path d="M7 17 17 7M9 7h8v8"/>',
+  x: '<path d="M7 7l10 10M17 7 7 17"/>',
+  right: '<path d="m10 6 6 6-6 6"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+};
+const catIcon = c => ic(CI[c] || CI.other, 16);
 const initial = n => esc((String(n || "?").replace(/[«»"']/g, "").trim()[0] || "?").toUpperCase());
 const avatar = (v, cls = "av") => `<div class="${cls}">${v.logo ? `<img src="${esc(v.logo)}" alt="" onerror="this.replaceWith(document.createTextNode('${initial(v.name)}'))">` : initial(v.name)}</div>`;
 const haptic = (k = "light") => { try { IN_TG && tg.HapticFeedback.impactOccurred(k); } catch {} };
@@ -327,8 +354,8 @@ async function loadVenues() {
     const qp = new URLSearchParams(); if (S.cat) qp.set("cat", S.cat); if (S.q.trim()) qp.set("q", S.q.trim());
     const r = await api("/venues?" + qp);
     if (n !== vreq || !$("#vl")) return;
-    $("#vl").innerHTML = r.venues.length ? `<div class="list">${r.venues.map(v => `<button class="vc" data-v="${v.id}">${avatar(v)}<div><b>${esc(v.name)}</b><div class="mu">${catIcon(v.category)} ${esc(catName(v.category))}${v.address ? " · " + esc(v.address) : v.city ? " · " + esc(v.city) : ""}</div></div>${v.from ? `<span class="from">${L.from(money(v.from))}</span>` : ""}</button>`).join("")}</div>`
-      : `<div class="empty"><div class="ic">🔎</div><b>${L.none}</b>${L.noneSub}</div>`;
+    $("#vl").innerHTML = r.venues.length ? `<div class="list">${r.venues.map(v => `<button class="vc" data-v="${v.id}">${avatar(v)}<div><b>${esc(v.name)}</b><div class="mu">${catIcon(v.category)} ${esc(catName(v.category))}</div>${v.address || v.city ? `<div class="mu">${esc(v.address || v.city)}</div>` : ""}</div>${v.from ? `<span class="from">${L.from(money(v.from))}</span>` : ""}</button>`).join("")}</div>`
+      : `<div class="empty"><div class="ic">${ic('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', 28)}</div><b>${L.none}</b>${L.noneSub}</div>`;
     document.querySelectorAll(".vc[data-v]").forEach(b => b.onclick = () => { haptic(); go("venue", { id: +b.dataset.v }); });
   } catch { if ($("#vl")) $("#vl").innerHTML = `<div class="empty">${L.err}</div>`; }
 }
@@ -341,7 +368,7 @@ async function setLang(l) {
 async function screenVenue({ id }) {
   app.innerHTML = backBtn() + '<div class="spin"></div>';
   let v;
-  try { v = (await api("/venues/" + id)).venue; } catch { app.innerHTML = backBtn() + `<div class="empty"><div class="ic">🏪</div><b>${L.none}</b></div>`; return; }
+  try { v = (await api("/venues/" + id)).venue; } catch { app.innerHTML = backBtn() + `<div class="empty"><div class="ic">${ic(CI.other, 28)}</div><b>${L.none}</b></div>`; return; }
   S.cache.venue = v;
   const todayW = wdOf(v.today);
   const order = [1, 2, 3, 4, 5, 6, 0];
@@ -401,7 +428,7 @@ function confirmSheet(p) {
     <div class="card" style="margin:14px 0"><div class="rowx"><div><b>${esc(s.name)}</b><div class="mu sm">${esc(v.name)}</div></div><div style="text-align:right"><b style="font-size:22px;color:var(--or)">${hm(p.time)}</b><div class="mu sm">${dayName(p.date, v.today)}</div></div></div></div>
     <label class="f"><span>${L.yourName}</span><input class="in" id="nm" value="${esc(S.me.user.name || "")}" maxlength="80" autocomplete="name"></label>
     <label class="f"><span>${L.yourPhone}</span><input class="in" id="ph" type="tel" inputmode="tel" value="${esc(S.me.user.phone || "")}" placeholder="+998 90 123 45 67" maxlength="20"></label>
-    ${IN_TG && tg.requestContact && !S.me.user.phone ? `<button class="btn ghost sm" id="share" style="width:100%;margin:-2px 0 14px">📱 ${L.sharePhone}</button>` : ""}
+    ${IN_TG && tg.requestContact && !S.me.user.phone ? `<button class="btn ghost sm" id="share" style="width:100%;margin:-2px 0 14px">${L.sharePhone}</button>` : ""}
     <button class="btn" id="ok">${L.book}</button>`);
   if ($("#share")) $("#share").onclick = () => tg.requestContact((ok, res) => { const ph = res?.responseUnsafe?.contact?.phone_number; if (ok && ph) { $("#ph").value = (ph.startsWith("+") ? "" : "+") + ph; haptic(); } });
   $("#ok").onclick = async () => {
@@ -426,7 +453,7 @@ function ticket(v, sName, date, time, today) {
   <div class="t2"><div class="row"><div><div class="lbl">${L.where}</div><b>${esc(v.name || v.venue)}</b></div><div style="text-align:right"><div class="lbl">${L.what}</div><b>${esc(sName)}</b></div></div>${v.address ? `<div style="margin-top:10px;opacity:.9" class="sm">${esc(v.address)}</div>` : ""}</div></div>`;
 }
 function screenDone({ v, s, date, time }) {
-  app.innerHTML = `<div style="padding-top:28px"><p class="mu" style="margin:0 2px 6px">✓ ${L.done}</p><h1 style="margin:0 2px 18px">${L.booked}</h1>${ticket(v, s.name, date, time, v.today)}
+  app.innerHTML = `<div style="padding-top:28px"><p style="margin:0 2px 10px;font-weight:600"><span class="ok-ic">${ic(EI.check, 14, 2.6)}</span>${L.done}</p><h1 style="margin:0 2px 18px">${L.booked}</h1>${ticket(v, s.name, date, time, v.today)}
   <p class="mu sm" style="margin:16px 2px 20px">${L.bookedSub}</p>
   <button class="btn ink" onclick="setTab('my')">${L.toMy}</button></div>`;
 }
@@ -440,8 +467,8 @@ async function screenMy() {
   const st = b => b.status === "cancelled_client" ? L.stCancC : b.status === "cancelled_venue" ? L.stCancV : L.stDone;
   app.innerHTML = `<div class="top"><h1>${L.myTitle}</h1></div>
   ${r.upcoming.length ? r.upcoming.map(b => `<div style="margin-bottom:14px">${ticket(b, b.service, b.date, b.start, today)}
-    <div style="display:flex;gap:8px;margin-top:8px"><button class="pill or" data-open="${b.venueId}">${esc(b.venue)} →</button>${b.canCancel ? `<button class="pill red" data-x="${b.id}">${L.cancel}</button>` : ""}</div></div>`).join("")
-    : `<div class="empty"><div class="ic">🎟️</div><b>${L.myNone}</b>${L.myNoneSub}<div style="margin-top:18px"><button class="btn sm" style="margin:0 auto" onclick="setTab('find')">${L.findBtn}</button></div></div>`}
+    <div style="display:flex;gap:8px;margin-top:8px"><button class="pill or" data-open="${b.venueId}">${esc(b.venue)} ${ic(EI.right, 14, 2.2)}</button>${b.canCancel ? `<button class="pill red" data-x="${b.id}">${L.cancel}</button>` : ""}</div></div>`).join("")
+    : `<div class="empty"><div class="ic">${I.my.replace("<svg ", '<svg width="28" height="28" ')}</div><b>${L.myNone}</b>${L.myNoneSub}<div style="margin-top:18px"><button class="btn sm" style="margin:0 auto" onclick="setTab('find')">${L.findBtn}</button></div></div>`}
   ${r.history.length ? `<h3>${L.history}</h3>${r.history.map(b => `<div class="bk past"><div class="tm">${hm(b.start)}<small>${dd(b.date)}.${b.date.slice(5, 7)}</small></div><div><b>${esc(b.venue)}</b><div class="mu sm">${esc(b.service)} · ${st(b)}</div></div></div>`).join("")}` : ""}`;
   document.querySelectorAll("[data-open]").forEach(b => b.onclick = () => go("venue", { id: +b.dataset.open }));
   document.querySelectorAll("[data-x]").forEach(b => b.onclick = async () => {
@@ -476,9 +503,9 @@ async function screenPanel(p) {
   const cnt = Object.fromEntries(v.upcoming.map(x => [x.date, x.n]));
   const week = v.upcoming.filter(x => x.date < addDays(v.today, 7)).reduce((a, x) => a + x.n, 0);
   app.innerHTML = `${S.stack.length > 1 ? backBtn() : '<div style="height:14px"></div>'}
-  <div class="vhead">${avatar(v)}<div style="flex:1;min-width:0"><h2 style="font-size:22px">${esc(v.name)}</h2><div style="margin-top:6px;display:flex;gap:6px;align-items:center"><span class="badge ${v.active ? "" : "off"}">${v.active ? "● " + L.accepting : L.pausedS}</span></div></div></div>
-  <div style="display:flex;gap:8px;margin-bottom:4px"><button class="pill or" id="shareV">↗ ${L.share}</button><button class="pill" id="qrV">${L.qr}</button></div>
-  <div class="stat"><div><b>${cnt[v.today] || 0}</b><span>${L.statToday}</span></div><div><b>${week}</b><span>${L.statWeek}</span></div><div><b>${v.services.length}</b><span>${L.statSvc}</span></div></div>
+  <div class="vhead">${avatar(v)}<div style="flex:1;min-width:0"><h2 style="font-size:22px">${esc(v.name)}</h2><div style="margin-top:6px;display:flex;gap:6px;align-items:center"><span class="badge ${v.active ? "live" : "off"}">${v.active ? L.accepting : L.pausedS}</span></div></div></div>
+  <div style="display:flex;gap:8px;margin-bottom:4px"><button class="pill or" id="shareV">${ic(EI.out, 15, 2.2)} ${L.share}</button><button class="pill" id="qrV">${L.qr}</button></div>
+  <p class="sum"><span><b>${cnt[v.today] || 0}</b> ${L.statToday}</span><span><b>${week}</b> ${L.statWeek}</span><span><b>${v.services.length}</b> ${L.statSvc}</span></p>
   <div class="seg" style="margin-top:12px">${[["book", L.segBook], ["svc", L.segSvc], ["set", L.segSet]].map(([k, t]) => `<button class="${p.seg === k ? "on" : ""}" data-seg="${k}">${t}</button>`).join("")}</div>
   <div id="seg"></div>`;
   document.querySelectorAll("[data-seg]").forEach(b => b.onclick = () => { p.seg = b.dataset.seg; haptic(); screenPanel(p); });
@@ -509,7 +536,7 @@ async function loadDay(p) {
     if (!$("#dl") || r.date !== p.date) return;
     $("#dl").innerHTML = r.bookings.length ? r.bookings.map(b => `<div class="bk"><div class="tm">${hm(b.start)}<small>${hm(b.end)}</small></div><div><b>${esc(b.service)}</b><div class="sm">${esc(b.name || L.client)}${b.phone ? ` · <span class="mu">${esc(b.phone)}</span>` : ""}</div>
       <div class="acts">${b.phone ? `<a class="pill" href="tel:${esc(b.phone.replace(/[^\d+]/g, ""))}">${L.call}</a>` : ""}${b.username ? `<button class="pill" data-tgu="${esc(b.username)}">${L.write}</button>` : ""}${b.canCancel ? `<button class="pill red" data-ox="${b.id}">${L.cancel}</button>` : ""}</div></div></div>`).join("")
-      : `<div class="empty" style="padding:30px 10px"><div class="ic">${r.open ? "☕" : "🌙"}</div><b>${r.open ? L.dayEmpty : L.dayOff}</b></div>`;
+      : `<div class="empty" style="padding:30px 10px"><div class="ic">${ic(r.open ? EI.cup : EI.moon, 28)}</div><b>${r.open ? L.dayEmpty : L.dayOff}</b></div>`;
     document.querySelectorAll("[data-tgu]").forEach(b => b.onclick = () => openLink("https://t.me/" + b.dataset.tgu));
     document.querySelectorAll("[data-ox]").forEach(b => b.onclick = async () => {
       if (!(await confirmBox(L.cancelQ))) return;
@@ -560,7 +587,7 @@ function bindWeek(root, w) {
   });
 }
 const sel = (id, list, cur, label) => `<select class="in" id="${id}">${list.map(x => `<option value="${x}" ${+x === +cur ? "selected" : ""}>${label(x)}</option>`).join("")}</select>`;
-const catOpts = cur => S.me.cats.map(c => `<option value="${c}" ${c === cur ? "selected" : ""}>${catIcon(c)} ${esc(catName(c))}</option>`).join("");
+const catOpts = cur => S.me.cats.map(c => `<option value="${c}" ${c === cur ? "selected" : ""}>${esc(catName(c))}</option>`).join("");
 
 function segSet(p) {
   const v = p.v, el = $("#seg");
@@ -605,7 +632,7 @@ function segSet(p) {
     if (slots.some(x => x == null)) return toast(L.ownHint);
     put({ capacity: cap, step: +$("#rS").value, horizon: +$("#rH").value, lead: +$("#rL").value, slots });
   };
-  const drawClosed = () => { $("#cL").innerHTML = closed.map(d => `<button class="pill" data-cd="${d}">${dd(d)}.${d.slice(5, 7)} ✕</button>`).join(""); document.querySelectorAll("[data-cd]").forEach(b => b.onclick = async () => { closed = closed.filter(x => x !== b.dataset.cd); if (await put({ closed })) drawClosed(); }); };
+  const drawClosed = () => { $("#cL").innerHTML = closed.map(d => `<button class="pill" data-cd="${d}">${dd(d)}.${d.slice(5, 7)} ${ic(EI.x, 14, 2.2)}</button>`).join(""); document.querySelectorAll("[data-cd]").forEach(b => b.onclick = async () => { closed = closed.filter(x => x !== b.dataset.cd); if (await put({ closed })) drawClosed(); }); };
   drawClosed();
   $("#cAdd").onclick = async () => { const d = $("#cD").value; if (!d || closed.includes(d)) return; closed = [...closed, d].sort(); if (await put({ closed })) { drawClosed(); $("#cD").value = ""; } };
   $("#pause").onclick = async () => { if (await put({ active: !v.active })) { p.reload = true; screenPanel(p); } };
@@ -680,7 +707,7 @@ function screenReg(p) {
     else if (/my/.test(location.hash) || sp === "my") S.tab = "my";
     render();
   } catch (e) {
-    app.innerHTML = `<div class="empty" style="padding-top:30vh"><div class="ic">🔒</div><b>Navbat</b>${e.code === "auth" ? "Откройте приложение через бота в Telegram" : "Ошибка загрузки"}</div>`;
+    app.innerHTML = `<div class="empty" style="padding-top:30vh"><div class="ic">${ic(EI.lock, 28)}</div><b>Navbat</b>${e.code === "auth" ? "Откройте приложение через бота в Telegram" : "Ошибка загрузки"}</div>`;
   }
 })();
 </script>
