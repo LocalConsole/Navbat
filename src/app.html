@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap">
 <style>
-:root{--bg:#faf6f0;--card:#fff;--ink:#1c1917;--mu:#857a70;--line:#ece5da;--or:#ea580c;--or2:#fb923c;--soft:#ffedd5;--oink:#9a3412;--ok:#15803d;--bad:#dc2626;--sh:0 1px 2px rgba(28,25,23,.04),0 8px 24px -16px rgba(28,25,23,.18);--r:20px}
+:root{--bg:#f2f2f0;--card:#fff;--ink:#18181b;--mu:#76767a;--line:#e4e4e1;--or:#ea580c;--or2:#fb923c;--soft:#ffedd5;--oink:#9a3412;--ok:#15803d;--bad:#dc2626;--sh:0 1px 2px rgba(28,25,23,.04),0 8px 24px -16px rgba(28,25,23,.18);--r:20px}
 .dark{--bg:#12100e;--card:#1d1a17;--ink:#f6f1ea;--mu:#a39a90;--line:#2c2723;--or:#f97316;--or2:#fdba74;--soft:rgba(249,115,22,.15);--oink:#fdba74;--sh:none}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.45 Onest,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
@@ -176,7 +176,7 @@ if (IN_TG) {
   tg.ready(); tg.expand();
   document.documentElement.classList.add("tg");
   if (tg.colorScheme === "dark") document.documentElement.classList.add("dark");
-  try { tg.setHeaderColor(tg.colorScheme === "dark" ? "#12100e" : "#faf6f0"); tg.setBackgroundColor(tg.colorScheme === "dark" ? "#12100e" : "#faf6f0"); tg.setBottomBarColor && tg.setBottomBarColor(tg.colorScheme === "dark" ? "#12100e" : "#faf6f0"); } catch {}
+  try { tg.setHeaderColor(tg.colorScheme === "dark" ? "#12100e" : "#f2f2f0"); tg.setBackgroundColor(tg.colorScheme === "dark" ? "#12100e" : "#f2f2f0"); tg.setBottomBarColor && tg.setBottomBarColor(tg.colorScheme === "dark" ? "#12100e" : "#f2f2f0"); } catch {}
   tg.onEvent("themeChanged", () => document.documentElement.classList.toggle("dark", tg.colorScheme === "dark"));
 } else if (matchMedia("(prefers-color-scheme: dark)").matches && qs.get("dark") !== "0") document.documentElement.classList.add("dark");
 
