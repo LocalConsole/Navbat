@@ -36,7 +36,7 @@ async function auth(req, env) {
 }
 
 // what a client sees about a venue
-function publicVenue(v, svcs, origin, env) {
+export function publicVenue(v, svcs, origin, env) {
   const w = week(v);
   return {
     id: v.id, name: v.name, category: v.category, city: v.city, address: v.address, phone: v.phone, description: v.description,
