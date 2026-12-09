@@ -83,5 +83,6 @@ messages — журнал сообщений за 30 дней). Команды �
 
 ## Важно
 
-`wrangler login` общий на весь компьютер. Перед деплоем проверьте `npx wrangler whoami`:
-navbat-bot — на новом аккаунте, olim-bot — на старом.
+Эта папка привязана к своему аккаунту Cloudflare: профиль входа `navbat` (`npx wrangler auth activate navbat`)
+и `account_id` в `wrangler.toml`. Общий `wrangler login` её не трогает; с чужим входом деплой остановится с ошибкой.
+Проверка: `npx wrangler whoami`. Если вход истёк: `npx wrangler auth create navbat --scopes …` (список scope — в `APP_PLAN.md`, §5).

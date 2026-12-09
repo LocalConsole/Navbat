@@ -163,21 +163,24 @@ Play требует и **веб-страницу удаления**: `/delete` �
 - Mini App (`/app`) получает рейтинг, жалобу и точку на карте теми же эндпоинтами; стиль не меняется.
 - Ссылка на Play — в приветствии, в рекламе `/promo` и на карточке для печати (QR ведёт в бота, как сейчас).
 
-## 5. Свой аккаунт Cloudflare у каждого проекта (навсегда)
+## 5. Свой аккаунт Cloudflare у каждого проекта (сделано 2026-12-09)
 
-Проблема: `wrangler login` один на весь компьютер (`%APPDATA%\xdg.config\.wrangler\config\default.toml`): navbat-bot на новом аккаунте, olim-bot и multilevel — на старом, и перед каждым деплоем надо проверять `whoami`, иначе можно выложить не туда.
+`wrangler login` один на весь компьютер, а аккаунтов три (Navbat и site-bot — новый, olim-bot — свой, Multilevel — свой). Решение — встроенные профили входа wrangler ≥ 4.169 (`wrangler auth …`, пока «experimental»):
+1. Один раз на аккаунт: `npx wrangler auth create <имя> --scopes account:read user:read workers:write workers_kv:write workers_routes:write workers_scripts:write workers_tail:read d1:write ai:write zone:read` — вход в браузере под почтой этого аккаунта (стандартный список scope падает).
+2. Привязка папки: `npx wrangler auth activate <имя> <папка>` — дальше в этой папке (и вложенных) wrangler сам берёт этот вход. Проверка: `npx wrangler whoami` в папке. Список: `npx wrangler auth list`.
+3. Защита: в `wrangler.toml` каждой папки прописан `account_id` — с чужим входом деплой падает с ошибкой, а не уходит в другой аккаунт.
 
-Решение — каждая папка проекта сама помнит свой аккаунт:
-1. В папке проекта файл `.env` (в `.gitignore`, в git не попадает): `CLOUDFLARE_ACCOUNT_ID=…` и `CLOUDFLARE_API_TOKEN=…`. Wrangler 4 сам читает `.env` из папки, а токен из `.env` важнее общего `wrangler login` → в этой папке всегда этот аккаунт, в другой — свой. (Проверить в начале этапа 0а на wrangler 4.169; если `.env` не подхватится — те же переменные подставляют npm-скрипты.)
-2. Токен создаётся один раз на проект в панели Cloudflare нужного аккаунта (шаблон «Edit Cloudflare Workers» + D1 + Workers AI). Вставляет пользователь сам скриптом `npm run cf-token` (ввод скрыт, как `npm run token`) — Claude токены не видит и не вводит.
-3. Защита: `npm run deploy` сначала сравнивает `wrangler whoami` с `CLOUDFLARE_ACCOUNT_ID` из `.env` и при несовпадении останавливается.
-4. Сделать так для navbat-bot, olim-bot, multilevel, site-bot; в README каждого — одна строка, как это устроено. Общий `wrangler login` после этого не нужен.
+| Папка | Профиль | Статус |
+|---|---|---|
+| navbat-bot, site-bot | `navbat` | ✅ привязано |
+| multilevel | пока общий вход (`default`) | профиль `multilevel` — создать, войдя под почтой аккаунта Multilevel |
+| olim-bot | `olim` | ⏳ почта аккаунта olim-bot неизвестна; общий вход к нему доступа не имеет |
 
 ## 6. Этапы
 
 | # | Этап | Готово, когда |
 |---|---|---|
-| 0а | Свой аккаунт Cloudflare у каждой папки (§5) | в каждой папке `whoami` показывает её аккаунт без `wrangler login` |
+| 0а | Свой аккаунт Cloudflare у каждой папки (§5) | navbat-bot и site-bot ✅; multilevel и olim-bot — см. §5 |
 | 0 | Подготовка: реле `navbat-proxy` на Render (свой workspace), проект Firebase (делает пользователь), имя пакета `uz.navbat.app` | реле отдаёт `/`, `google-services.json` есть |
 | 1 | Сервер: миграция `004_app.sql`, вход Bearer, register/recover/link, `notify()` + FCM, `sync` + `ops`, оценки, жалобы, карта, удаление, `/delete`, тесты | `npm test` и e2e зелёные, бот и Mini App работают как раньше; деплой после «да» |
 | 2 | Каркас приложения: тема, ru/uz, первый запуск с согласием, SQLite-копия, синхронизация, очередь | приложение открывается без сети с данными |

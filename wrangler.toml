@@ -1,6 +1,7 @@
 name = "navbat-bot"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
+account_id = "3cfe026a2b3fe5d17ad6b6b7305cb2ca"   # this folder always deploys here (wrangler auth profile "navbat")
 
 # Secrets (never in git): npx wrangler secret put <NAME>
 #   BOT_TOKEN       — from @BotFather (npm run token)
