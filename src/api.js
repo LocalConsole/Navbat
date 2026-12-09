@@ -1,5 +1,6 @@
-// JSON API for the Navbat Mini App (src/app.html). Every call is signed by Telegram initData (auth.js).
-// The same database, booking rules and notifications as the chat bot.
+// JSON API for the Navbat Mini App (src/app.html) and the Android app.
+// Mini App calls are signed by Telegram initData (auth.js); the app sends "Authorization: Bearer nv_…" (a session token).
+// The same database, booking rules and notifications as the chat bot (core.js).
 import { checkInitData } from "./auth.js";
 import * as db from "./db.js";
 import { t, tx, CATS, CAT_ICON } from "./texts.js";
@@ -8,6 +9,8 @@ import { normPhone } from "./ai.js";
 import { send, ik, btn, link, esc, tg, tgFile, botUsername } from "./tg.js";
 import { toAdmin, userRef } from "./admin.js";
 import { log } from "./log.js";
+import * as core from "./core.js";
+import { appPublic, appSession } from "./appauth.js";
 
 const json = (d, status = 200) => new Response(JSON.stringify(d), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
 const fail = (status, error) => json({ ok: false, error }, status);
@@ -16,19 +19,13 @@ const str = (v, max) => String(v ?? "").replace(/[\u0000-\u001f]/g, " ").trim().
 const int = (v, a, b) => { const n = Math.round(+v); return Number.isFinite(n) && n >= a && n <= b ? n : null; };
 
 const STEPS = [15, 20, 30, 45, 60], LEADS = [0, 15, 60, 120, 1440], HORIZONS = [7, 14, 30, 60];
-const who = (name, username, phone, uid) =>
-  `<a href="tg://user?id=${uid}">${esc(name || "—")}</a>` + (username ? ` @${esc(username)}` : "") + (phone ? ` · ${esc(phone)}` : "");
-function dayLabel(lang, date, today) {
-  const T = tx(lang);
-  if (date === today) return `${T.today} ${fmtDate(date)}`;
-  if (date === addDays(today, 1)) return `${T.tomorrow} ${fmtDate(date)}`;
-  return `${T.wd[weekday(date)]} ${fmtDate(date)}`;
-}
+const dayLabel = core.dayLabel;
 const venueLink = async (env, v) => `https://t.me/${await botUsername(env)}?start=v${v.id}`;
 const base = (env, origin) => (env.PUBLIC_URL || origin).replace(/\/$/, "");
 
 async function auth(req, env) {
   const a = req.headers.get("Authorization") || "";
+  if (a.startsWith("Bearer ")) return appSession(env, a.slice(7), req.headers.get("X-App-Version"));
   let from = null;
   if (env.DEV_USER && a.startsWith("dev")) from = { id: +(a.split(" ")[1] || env.DEV_USER), first_name: "Dev " + (a.split(" ")[1] || env.DEV_USER), language_code: "ru" };
   else if (a.startsWith("tma ")) from = await checkInitData(a.slice(4), env.BOT_TOKEN);
@@ -43,8 +40,10 @@ function publicVenue(v, svcs, origin, env) {
   const w = week(v);
   return {
     id: v.id, name: v.name, category: v.category, city: v.city, address: v.address, phone: v.phone, description: v.description,
-    logo: v.photo ? `${base(env, origin)}/logo/${v.id}?${v.photo.slice(-8)}` : null, active: !!v.active,
-    week: w, breakStart: v.break_start, breakEnd: v.break_end,
+    logo: v.photo ? `${base(env, origin)}/logo/${v.id}?${v.photo.slice(-8)}` : null, active: !!v.active && !v.hidden && !v.deleted,
+    onCheck: !!v.hidden, week: w, breakStart: v.break_start, breakEnd: v.break_end,
+    lat: v.lat ?? null, lng: v.lng ?? null, rating: v.rating_n ? Math.round(v.rating_sum / v.rating_n * 10) / 10 : null, ratingN: v.rating_n || 0,
+    step: v.step || 30, lead: v.lead ?? 15, horizon: v.horizon || 14, slots: customSlots(v), closed: closedDates(v), tz: v.tz, capacity: v.capacity || 1,
     services: svcs.map(s => ({ id: s.id, name: s.name, duration: s.duration, price: s.price })),
   };
 }
@@ -74,29 +73,39 @@ function cleanService(s) {
 }
 
 // ---------- notifications (same texts as the chat bot)
-async function notifyBooked(env, u, v, s, date, min, id) {
+async function notifyBooked(env, u, v, s, date, min, id, src) {
   const day = dayLabel(u.lang, date, localNow(v.tz).date);
-  await send(env, u.id, t(u.lang, "booked", v, s, day, fmtMin(min)));
-  const owner = await db.getUser(env, v.owner_id), ol = owner?.lang || "ru";
-  await send(env, v.owner_id, t(ol, "newBooking", v, s, dayLabel(ol, date, localNow(v.tz).date), fmtMin(min), who(u.name, u.username, u.phone, u.id)),
-    ik([[btn(t(ol, "ownerCancelBtn", fmtMin(min)), "OX:" + id)]]));
-  await toAdmin(env, `📅 <b>Новая запись</b> #${id} (app)\n🏪 ${esc(v.name)} — ${esc(s.name)}\n🕘 ${fmtDate(date)}, ${fmtMin(min)}\n👤 ${userRef(u.name, u.username, u.id)}`);
+  if (u.id > 0 && src === "mini") await send(env, u.id, t(u.lang, "booked", v, s, day, fmtMin(min)));   // the app shows its own ticket
+  await core.bookedNotify(env, u, v, s, date, min, id, src === "mini" ? " (Mini App)" : " (📱 приложение)");
 }
+const mapBooking = (b, reviewed) => ({ id: b.id, venueId: b.venue_id, venue: b.venue, address: b.address, service: b.service, date: b.date, start: b.start_min, end: b.end_min,
+  startsAt: b.starts_at, status: b.status, canCancel: b.status === "active" && b.starts_at > Date.now(),
+  canReview: b.status === "active" && core.visitEnded(b) && !reviewed?.has(b.id) && b.starts_at > Date.now() - 30 * 86400000, reviewed: !!reviewed?.has(b.id), updated: b.updated || 0 });
 
-export async function handleApi(req, env, ctx) {
+export async function handleApi(req, env, ctx, depth = 0) {
   const url = new URL(req.url);
   const p = url.pathname.replace(/^\/api/, "");
   const M = req.method;
+  // the app before it has an account: config, register, recover
+  const pub = await appPublic(req, env, p, M);
+  if (pub) return pub;
   const u = await auth(req, env);
   if (!u) return fail(401, "auth");
-  const body = M === "POST" || M === "PUT" ? (req.headers.get("Content-Type") || "").startsWith("application/json") ? await req.json().catch(() => ({})) : null : null;
+  const src = (req.headers.get("Authorization") || "").startsWith("Bearer ") ? "app" : "mini";
+  const body = M === "POST" || M === "PUT" || M === "DELETE" ? (req.headers.get("Content-Type") || "").startsWith("application/json") ? await req.json().catch(() => ({})) : null : null;
   const bg = promise => ctx.waitUntil(promise.catch(e => log(env, "error", "api.notify", (e && e.stack) || String(e))));
   let m;
+
+  // ---------- Android app: account, push, inbox, sync, offline queue
+  if (p.startsWith("/app/")) {
+    const r = await appRoutes(req, env, ctx, u, p, M, body, url, depth);
+    if (r) return r;
+  }
 
   // ---------- common
   if (p === "/me" && M === "GET") {
     const T = tx(u.lang);
-    return json({ ok: true, user: { id: u.id, name: u.name, phone: u.phone, lang: u.lang || "ru" }, cats: CATS, catIcons: CAT_ICON,
+    return json({ ok: true, user: { id: u.id, name: u.name, phone: u.phone, lang: u.lang || "ru", telegram: u.id > 0, username: u.username || null, consent: u.consent || null }, cats: CATS, catIcons: CAT_ICON,
       catNames: { ru: tx("ru").cat, uz: tx("uz").cat }, wd: { ru: tx("ru").wd, uz: tx("uz").wd }, owner: (await db.ownerVenues(env, u.id)).length, today: localNow(tzOf(env)).date, bot: await botUsername(env), base: base(env, url.origin), off: T.off });
   }
   if (p === "/lang" && M === "POST") {
@@ -109,23 +118,26 @@ export async function handleApi(req, env, ctx) {
   if (p === "/venues" && M === "GET") {
     const cat = CATS.includes(url.searchParams.get("cat")) ? url.searchParams.get("cat") : null;
     const q = str(url.searchParams.get("q"), 60);
-    const list = q ? await db.searchVenues(env, q.split(/\s+/), cat, 30) : cat ? await db.venuesByCat(env, cat, 40) : await db.openVenues(env, 40);
+    const near = (url.searchParams.get("near") || "").split(",");
+    const list = near.length === 2 && core.validPoint(near[0], near[1]) ? await core.nearVenues(env, near[0], near[1], 30)
+      : q ? await db.searchVenues(env, q.split(/\s+/), cat, 30) : cat ? await db.venuesByCat(env, cat, 40) : await db.openVenues(env, 40);
     const counts = await db.venueSvcCounts(env, list.map(v => v.id));
     return json({ ok: true, venues: list.map(v => ({ id: v.id, name: v.name, category: v.category, city: v.city, address: v.address,
-      logo: v.photo ? `${base(env, url.origin)}/logo/${v.id}?${v.photo.slice(-8)}` : null, services: counts[v.id]?.n || 0, from: counts[v.id]?.p || 0 })) });
+      logo: v.photo ? `${base(env, url.origin)}/logo/${v.id}?${v.photo.slice(-8)}` : null, services: counts[v.id]?.n || 0, from: counts[v.id]?.p || 0,
+      rating: v.rating_n ? Math.round(v.rating_sum / v.rating_n * 10) / 10 : null, ratingN: v.rating_n || 0, lat: v.lat ?? null, lng: v.lng ?? null, km: v.km ?? null })) });
   }
   if ((m = p.match(/^\/venues\/(\d+)$/)) && M === "GET") {
     const v = await db.getVenue(env, +m[1]);
     if (!v) return fail(404, "venue");
     const svcs = await db.services(env, v.id);
-    const days = v.active ? openDays(v) : [];
+    const days = v.active && !v.hidden ? openDays(v) : [];
     return json({ ok: true, venue: { ...publicVenue(v, svcs, url.origin, env), days, today: localNow(v.tz).date, mine: v.owner_id === u.id } });
   }
   if (p === "/slots" && M === "GET") {
     const s = await db.getService(env, +url.searchParams.get("service"));
     const v = s && s.active ? await db.getVenue(env, s.venue_id) : null;
     const date = url.searchParams.get("date");
-    if (!v || !v.active || !isDate(date)) return fail(404, "service");
+    if (!v || !v.active || v.hidden || !isDate(date)) return fail(404, "service");
     const slots = openDays(v).includes(date) ? freeSlots(v, s.duration, date, await db.dayBookings(env, v.id, date)) : [];
     return json({ ok: true, slots });
   }
@@ -133,33 +145,51 @@ export async function handleApi(req, env, ctx) {
     const s = await db.getService(env, int(body?.service, 1, 1e12));
     const v = s && s.active ? await db.getVenue(env, s.venue_id) : null;
     const date = body?.date, start = int(body?.start, 0, 1439);
-    if (!v || !v.active) return fail(404, "venue");
+    if (!v || !v.active || v.hidden) return fail(404, "venue");
     if (!isDate(date) || start == null) return fail(400, "time");
-    const name = str(body.name, 80) || u.name;
+    let name = str(body.name, 80) || (u.name !== "—" ? u.name : "");
     let phone = u.phone || null;
     if (body.phone) { phone = normPhone(body.phone); if (!phone) return fail(400, "phone"); }
+    // app users have no Telegram: the owner reaches them by phone, so name + phone are required
+    if (u.id < 0 && (!phone || name.length < 2)) return fail(400, "phone_required");
     if (phone && phone !== u.phone) await db.setPhone(env, u.id, phone);
+    if (u.id < 0 && name !== u.name) await db.setName(env, u.id, name);
+    name = name || u.name;
     const slots = openDays(v).includes(date) ? freeSlots(v, s.duration, date, await db.dayBookings(env, v.id, date)) : [];
     const r = slots.includes(start) ? await db.book(env, { venue: v, service: s, uid: u.id, date, start, name, phone }) : "taken";
     if (typeof r === "string") return fail(409, r);
-    bg(notifyBooked(env, { ...u, name, phone }, v, s, date, start, r));
-    return json({ ok: true, id: r });
+    bg(notifyBooked(env, { ...u, name, phone }, v, s, date, start, r, src));
+    const nb = await db.getBooking(env, r);
+    return json({ ok: true, id: r, booking: mapBooking(nb) });
   }
   if (p === "/my" && M === "GET") {
-    const map = b => ({ id: b.id, venueId: b.venue_id, venue: b.venue, address: b.address, service: b.service, date: b.date, start: b.start_min, end: b.end_min,
-      status: b.status, canCancel: b.status === "active" && b.starts_at > Date.now() });
-    return json({ ok: true, upcoming: (await db.userBookings(env, u.id)).map(map), history: (await db.userHistory(env, u.id)).map(map) });
+    const up = await db.userBookings(env, u.id), hist = await db.userHistory(env, u.id);
+    const rev = await db.userReviewedIds(env, u.id, hist.map(b => b.id));
+    return json({ ok: true, upcoming: up.map(b => mapBooking(b, rev)), history: hist.map(b => mapBooking(b, rev)) });
   }
   if ((m = p.match(/^\/my\/(\d+)\/cancel$/)) && M === "POST") {
     const b = await db.getBooking(env, +m[1]);
     if (!b || b.user_id !== u.id) return fail(404, "booking");
     if (b.status !== "active" || b.starts_at <= Date.now()) return fail(409, "past");
-    if (await db.cancelBooking(env, b.id, "cancelled_client")) {
-      bg((async () => {
-        const owner = await db.getUser(env, b.owner_id);
-        await send(env, b.owner_id, t(owner?.lang, "clientCancelled", { name: b.venue }, b.service, fmtDate(b.date), fmtMin(b.start_min), who(u.name, u.username, u.phone, u.id)));
-      })());
-    }
+    if (await db.cancelBooking(env, b.id, "cancelled_client")) bg(core.clientCancelledNotify(env, b, u));
+    return json({ ok: true });
+  }
+
+  // ---------- reviews and complaints
+  if ((m = p.match(/^\/venues\/(\d+)\/reviews$/)) && M === "GET")
+    return json({ ok: true, reviews: (await db.venueReviews(env, +m[1], 30)).map(r => ({ id: r.id, stars: r.stars, text: r.text, reply: r.reply, created: r.created, name: r.name || "—" })) });
+  if (p === "/reviews" && M === "POST") {
+    const r = await core.addReview(env, u, int(body?.booking, 1, 1e12), body?.stars, body?.text);
+    if (r.error) return fail(r.error === "exists" || r.error === "not_yet" ? 409 : 400, r.error);
+    return json({ ok: true, id: r.review.id });
+  }
+  if ((m = p.match(/^\/reviews\/(\d+)\/report$/)) && M === "POST") {
+    const r = await core.reportReview(env, u, +m[1]);
+    return r.error ? fail(r.error === "limit" ? 429 : 404, r.error) : json({ ok: true });
+  }
+  if ((m = p.match(/^\/venues\/(\d+)\/complaint$/)) && M === "POST") {
+    const r = await core.complain(env, u, +m[1], body?.reason, body?.text);
+    if (r.error) return fail({ venue: 404, own: 403, reason: 400, limit: 429, exists: 409 }[r.error] || 400, r.error);
     return json({ ok: true });
   }
 
@@ -180,14 +210,16 @@ export async function handleApi(req, env, ctx) {
     const svcs = (Array.isArray(body.services) ? body.services : []).map(cleanService).filter(Boolean).slice(0, 30);
     if (!svcs.length) return fail(400, "services");
     const phone = body.phone ? normPhone(body.phone) : null;
+    if (u.id < 0 && !phone) return fail(400, "phone");   // app owners: clients must be able to call
+    const pt = core.validPoint(body.lat, body.lng) ? { lat: +(+body.lat).toFixed(6), lng: +(+body.lng).toFixed(6) } : {};
     const v = await db.createVenue(env, u.id, { name, category: CATS.includes(body.category) ? body.category : "other", city: str(body.city, 40) || null,
       address: str(body.address, 110) || null, phone, open_min: 540, close_min: 1080, days_off: "", capacity: int(body.capacity, 1, 50) || 1,
-      description: str(body.description, 300) || null }, tzOf(env));
+      description: str(body.description, 300) || null, ...pt }, tzOf(env));
     await db.updateVenue(env, v.id, { schedule: JSON.stringify(w) });
     for (const s of svcs) await db.addService(env, v.id, s);
     const l = await venueLink(env, v);
-    bg(toAdmin(env, `🏪 <b>Новое заведение</b> #${v.id} (app)\n${CAT_ICON[v.category] || "✨"} ${esc(v.name)}` + (v.city ? ` · ${esc(v.city)}` : "") +
-      (v.phone ? `\n📞 ${esc(v.phone)}` : "") + `\n✂️ Услуг: ${svcs.length}\n👤 ${userRef(u.name, u.username, u.id)}\n🔗 ${l}`));
+    bg(toAdmin(env, `🏪 <b>Новое заведение</b> #${v.id} (${src === "app" ? "📱 приложение" : "Mini App"})\n${CAT_ICON[v.category] || "✨"} ${esc(v.name)}` + (v.city ? ` · ${esc(v.city)}` : "") +
+      (v.phone ? `\n📞 ${esc(v.phone)}` : "") + `\n✂️ Услуг: ${svcs.length}\n👤 ${u.id > 0 ? userRef(u.name, u.username, u.id) : esc(u.name) + " 📱"}\n🔗 ${l}`, { uid: u.id }));
     return json({ ok: true, id: v.id, link: l });
   }
 
@@ -201,7 +233,7 @@ export async function handleApi(req, env, ctx) {
       const svcs = await db.services(env, v.id);
       const l = await venueLink(env, v);
       return json({ ok: true, venue: { ...ownerVenue(v, svcs, url.origin, env), link: l, qr: `${base(env, url.origin)}/qr/${v.id}.png`, card: `${base(env, url.origin)}/card/${v.id}?l=${u.lang}`,
-        today, upcoming: await db.venueUpcoming(env, v.id, today) } });
+        today, upcoming: await db.venueUpcoming(env, v.id, today), reviews: await db.venueReviews(env, v.id, 30) } });
     }
     if (sub === "/day" && M === "GET") {
       const date = url.searchParams.get("date");
@@ -210,7 +242,8 @@ export async function handleApi(req, env, ctx) {
       const users = {};
       for (const b of list) if (!users[b.user_id]) users[b.user_id] = await db.getUser(env, b.user_id);
       return json({ ok: true, date, open: !!dayHours(v, date), bookings: list.map(b => ({ id: b.id, start: b.start_min, end: b.end_min, service: b.service,
-        name: b.client_name, phone: b.client_phone, username: users[b.user_id]?.username || null, userId: b.user_id, canCancel: b.starts_at > Date.now() })) });
+        name: b.client_name, phone: b.client_phone, username: users[b.user_id]?.username || null, userId: b.user_id, app: b.user_id < 0,
+        canCancel: b.starts_at > Date.now(), canNoShow: b.starts_at <= Date.now() && b.starts_at > Date.now() - 2 * 86400000 })) });
     }
     if (sub === "" && M === "PUT") {
       const f = {}, b = body || {};
@@ -232,6 +265,10 @@ export async function handleApi(req, env, ctx) {
       if ("slots" in b) { const s = (Array.isArray(b.slots) ? b.slots : []).map(x => int(x, 0, 1439)); if (s.some(x => x == null) || s.length > 48) return fail(400, "slots"); f.slots = [...new Set(s)].sort((a, c) => a - c).join(","); }
       if ("closed" in b) { const c = (Array.isArray(b.closed) ? b.closed : []).filter(d => isDate(d) && d >= today); f.closed = [...new Set(c)].sort().slice(0, 120).join(","); }
       if ("active" in b) f.active = b.active ? 1 : 0;
+      if ("lat" in b || "lng" in b) {
+        if (b.lat == null && b.lng == null) { f.lat = null; f.lng = null; }
+        else { if (!core.validPoint(b.lat, b.lng)) return fail(400, "point"); f.lat = +(+b.lat).toFixed(6); f.lng = +(+b.lng).toFixed(6); }
+      }
       await db.updateVenue(env, v.id, f);
       const nv = await db.getVenue(env, v.id);
       // how many existing bookings fall on newly closed dates (the owner decides what to do with them)
@@ -239,12 +276,7 @@ export async function handleApi(req, env, ctx) {
       return json({ ok: true, venue: ownerVenue(nv, await db.services(env, v.id), url.origin, env), clash });
     }
     if (sub === "" && M === "DELETE") {
-      for (const bk of await db.futureBookings(env, v.id)) {
-        if (await db.cancelBooking(env, bk.id, "cancelled_venue")) {
-          const c = await db.getUser(env, bk.user_id);
-          bg(send(env, bk.user_id, t(c?.lang, "venueCancelled", { name: v.name }, bk.service, fmtDate(bk.date), fmtMin(bk.start_min))));
-        }
-      }
+      await core.cancelVenueFuture(env, v);
       await db.updateVenue(env, v.id, { active: 0, deleted: 1 });
       return json({ ok: true });
     }
@@ -268,8 +300,11 @@ export async function handleApi(req, env, ctx) {
       if (!/^image\/(jpeg|png|webp)$/.test(type)) return fail(415, "type");
       const bytes = await req.arrayBuffer();
       if (!bytes.byteLength || bytes.byteLength > 5e6) return fail(413, "size");
-      // Telegram keeps the file: we send it to the owner's own chat and store its file_id (as the bot does)
-      const r = await tgFile(env, "sendPhoto", { chat_id: u.id, caption: t(u.lang, "saved") + " — " + v.name, disable_notification: true },
+      // Telegram keeps the file: we send it to the owner's own chat and store its file_id (as the bot does).
+      // App users have no chat: the photo goes to the files chat (FILES_CHAT) or the admin chat.
+      const chat = u.id > 0 ? u.id : +(env.FILES_CHAT || await db.getMeta(env, "admin_chat") || 0);
+      if (!chat) return fail(503, "no_storage");
+      const r = await tgFile(env, "sendPhoto", { chat_id: chat, caption: (u.id > 0 ? t(u.lang, "saved") + " — " : "🖼 logo #" + v.id + " ") + v.name, disable_notification: true },
         { field: "photo", name: "logo." + type.split("/")[1], bytes: new Uint8Array(bytes), type });
       const fid = r.ok ? r.result.photo?.at(-1)?.file_id : null;
       if (!fid) { await log(env, "warn", "api.logo", `${r.error_code} ${r.description}`); return fail(502, "telegram"); }
@@ -283,14 +318,126 @@ export async function handleApi(req, env, ctx) {
     const b = await db.getBooking(env, +m[1]);
     if (!b || b.owner_id !== u.id) return fail(404, "booking");
     if (b.status !== "active") return json({ ok: true });
-    if (await db.cancelBooking(env, b.id, "cancelled_venue")) {
-      bg((async () => {
-        const c = await db.getUser(env, b.user_id);
-        await send(env, b.user_id, t(c?.lang, "venueCancelled", { name: b.venue }, b.service, fmtDate(b.date), fmtMin(b.start_min)));
-      })());
-    }
+    if (await db.cancelBooking(env, b.id, "cancelled_venue")) bg(core.venueCancelledNotify(env, b));
+    return json({ ok: true });
+  }
+  if ((m = p.match(/^\/owner\/booking\/(\d+)\/noshow$/)) && M === "POST") {
+    const b = await db.getBooking(env, +m[1]);
+    if (!b || b.owner_id !== u.id) return fail(404, "booking");
+    if (b.starts_at > Date.now()) return fail(409, "future");
+    await db.setNoShow(env, b.id);
+    return json({ ok: true });
+  }
+  if ((m = p.match(/^\/owner\/reviews\/(\d+)\/reply$/)) && M === "POST") {
+    const r = await core.replyReview(env, u, +m[1], body?.text);
+    if (r.error) return fail(r.error === "exists" ? 409 : r.error === "text" ? 400 : 404, r.error);
     return json({ ok: true });
   }
 
   return fail(404, "no_route");
+}
+
+// ================= Android app routes (/api/app/*) =================
+const OPS = /^\/(book|my\/\d+\/cancel|reviews|reviews\/\d+\/report|venues\/\d+\/complaint|owner\/.+)$/;
+
+async function appRoutes(req, env, ctx, u, p, M, body, url, depth) {
+  const origin = url.origin;
+  if (p === "/app/consent" && M === "POST") {
+    if (!body?.age16 || !str(body.consent, 20)) return fail(400, "consent");
+    await db.setConsent(env, u.id, str(body.consent, 20));
+    return json({ ok: true });
+  }
+  if (p === "/app/profile" && M === "POST") {   // name + phone (asked at the first booking)
+    const name = str(body?.name, 80), phone = body?.phone ? normPhone(body.phone) : null;
+    if (body?.phone && !phone) return fail(400, "phone");
+    if (name.length >= 2 && u.id < 0) await db.setName(env, u.id, name);
+    if (phone) await db.setPhone(env, u.id, phone);
+    return json({ ok: true });
+  }
+  if (p === "/app/recovery-code" && M === "POST") {
+    const code = core.randomCode(12);
+    await db.setRecovery(env, u.id, await core.sha256(code));
+    return json({ ok: true, code: code.replace(/(.{4})(?=.)/g, "$1-") });
+  }
+  if (p === "/app/link/start" && M === "POST") {   // → open t.me/<bot>?start=link_<code>, the bot asks "link?"
+    if (u.id > 0) return json({ ok: true, linked: true });
+    const code = core.randomCode(16);
+    await db.addLinkCode(env, code, u.id, "app2tg", 15 * 60000);
+    return json({ ok: true, url: `https://t.me/${await botUsername(env)}?start=link_${code}` });
+  }
+  if (p === "/app/link/code" && M === "POST") {    // the 6 digits the bot gave
+    const code = String(body?.code || "").replace(/\D/g, "");
+    if (code.length !== 6) return fail(400, "code");
+    if ((await db.hit(env, `lc:${u.id}`, 3600000)) > 10) return fail(429, "limit");
+    const c = await db.takeLinkCode(env, code, "tg2app");
+    if (!c) return fail(404, "code");
+    if (u.id < 0) await core.linkAccounts(env, u.id, c.user_id);
+    else if (u.id !== c.user_id) return fail(409, "other_account");
+    return json({ ok: true, userId: c.user_id });
+  }
+  if (p === "/app/push-token" && (M === "POST" || M === "DELETE")) {
+    const token = str(body?.token, 400);
+    if (token.length < 20) return fail(400, "token");
+    if (M === "POST") await db.addPush(env, token, u.id); else await db.delPush(env, token);
+    return json({ ok: true });
+  }
+  if (p === "/app/inbox" && M === "GET")
+    return json({ ok: true, items: (await db.inboxSince(env, u.id, +url.searchParams.get("since") || 0)).map(x => ({ ...x, data: x.data ? JSON.parse(x.data) : {} })) });
+  if (p === "/app/inbox/read" && M === "POST") {
+    await db.inboxRead(env, u.id, Array.isArray(body?.ids) ? body.ids.map(Number).filter(Number.isInteger) : null);
+    return json({ ok: true });
+  }
+
+  // everything that changed since the last sync: catalog, my bookings, my venues and their bookings, inbox
+  if (p === "/app/sync" && M === "GET") {
+    const now = Date.now(), since = Math.max(0, +url.searchParams.get("since") || 0), q = since || -1;
+    const changed = url.searchParams.get("catalog") === "0" ? [] : await db.venuesChanged(env, q);
+    const svcs = await db.servicesOf(env, changed.map(v => v.id));
+    const catalog = changed.map(v => {
+      const open = v.active && !v.deleted && !v.hidden && (svcs[v.id] || []).length;
+      return open ? publicVenue(v, svcs[v.id], origin, env) : { id: v.id, removed: true };
+    });
+    const mine = await db.userBookingsSince(env, u.id, q);
+    const rev = await db.userReviewedIds(env, u.id, mine.map(b => b.id));
+    const owner = [];
+    for (const v of await db.ownerVenues(env, u.id)) {
+      const vs = await db.services(env, v.id);
+      owner.push({ venue: { ...ownerVenue(v, vs, origin, env), deleted: !!v.deleted },
+        bookings: (await db.ownerBookingsSince(env, v.id, q, addDays(localNow(v.tz).date, -1))).map(b => ({ id: b.id, date: b.date, start: b.start_min, end: b.end_min,
+          service: b.service, name: b.client_name, phone: b.client_phone, status: b.status, app: b.user_id < 0, startsAt: b.starts_at, updated: b.updated || 0 })) });
+    }
+    const inbox = (await db.inboxSince(env, u.id, since)).map(x => ({ ...x, data: x.data ? JSON.parse(x.data) : {} }));
+    return json({ ok: true, now, full: !since, catalog, my: mine.map(b => mapBooking(b, rev)), owner, inbox,
+      user: { id: u.id, name: u.name, phone: u.phone, lang: u.lang, telegram: u.id > 0, consent: u.consent || null } });
+  }
+
+  // offline queue: [{id, method, path, body}] → each runs once (a repeat returns the saved result)
+  if (p === "/app/ops" && M === "POST") {
+    if (depth) return fail(400, "nested");
+    const out = [];
+    for (const op of (Array.isArray(body?.ops) ? body.ops : []).slice(0, 50)) {
+      const id = str(op?.id, 64), path = String(op?.path || ""), method = String(op?.method || "POST").toUpperCase();
+      if (id.length < 8 || !OPS.test(path) || !["POST", "PUT", "DELETE"].includes(method)) { out.push({ id, status: 400, body: { ok: false, error: "op" } }); continue; }
+      const saved = await db.getOp(env, id, u.id);
+      if (saved) { out.push({ id, ...JSON.parse(saved.result), repeat: true }); continue; }
+      const sub = new Request(origin + "/api" + path, { method, headers: { Authorization: req.headers.get("Authorization"), "Content-Type": "application/json",
+        "X-App-Version": req.headers.get("X-App-Version") || "" }, body: JSON.stringify(op.body ?? {}) });
+      const r = await handleApi(sub, env, ctx, depth + 1);
+      const res = { status: r.status, body: await r.json().catch(() => ({})) };
+      if (r.status < 500) await db.saveOp(env, id, u.id, JSON.stringify(res));   // server errors are retried later
+      out.push({ id, ...res });
+    }
+    return json({ ok: true, results: out });
+  }
+
+  if (p === "/app/logout" && M === "POST") {
+    await db.dropSession(env, await core.sha256(req.headers.get("Authorization").slice(7)));
+    return json({ ok: true });
+  }
+  if (p === "/app/delete" && M === "POST") {   // "delete all my data" — really deletes
+    if (body?.confirm !== true) return fail(400, "confirm");
+    await core.eraseUser(env, u.id);
+    return json({ ok: true });
+  }
+  return null;
 }

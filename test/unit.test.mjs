@@ -163,3 +163,38 @@ test("Mini App initData is checked with the bot token", async () => {
   assert.equal(await checkInitData(await signInitData(user, token, Math.floor(Date.now() / 1000) - 30 * 86400), token), null);
   assert.equal(await checkInitData("", token), null);
 });
+
+// ---------- app helpers (2026-12-09)
+import { km, validPoint, randomCode, fmtKm, visitEnded } from "../src/core.js";
+import { plain, titleBody, who as whoFmt } from "../src/notify.js";
+import { esc } from "../src/tg.js";
+test("map distance and points", () => {
+  const chorsu = { lat: 41.3264, lng: 69.2347 }, amir = { lat: 41.3111, lng: 69.2797 };
+  const d = km(chorsu, amir);
+  assert.ok(d > 3.5 && d < 4.5, String(d));
+  assert.equal(validPoint(41.3, 69.2), true);
+  assert.equal(validPoint(0, 0), false);
+  assert.equal(validPoint(91, 0), false);
+  assert.equal(validPoint("x", 1), false);
+  assert.equal(fmtKm(0.234), "230 м");
+  assert.equal(fmtKm(3.94), "3.9 км");
+});
+test("codes", () => {
+  const c = randomCode(12);
+  assert.match(c, /^[A-HJ-NP-Z2-9]{12}$/);
+  assert.match(randomCode(6, true), /^\d{6}$/);
+  assert.notEqual(randomCode(16), randomCode(16));
+});
+test("push text from Telegram HTML", () => {
+  assert.equal(plain("🔔 <b>Новая запись</b> — A &amp; B"), "🔔 Новая запись — A & B");
+  assert.deepEqual(titleBody("<b>Title</b>\n\nline 1\nline 2"), { title: "Title", body: "line 1\nline 2" });
+});
+test("client shown to the owner: Telegram link or app name + phone", () => {
+  assert.match(whoFmt(esc, "Ali", "ali", null, 5), /tg:\/\/user\?id=5/);
+  assert.equal(whoFmt(esc, "Ali <x>", null, "+998901234567", -3), "Ali &lt;x&gt; · +998901234567 · 📱");
+});
+test("review only after the visit", () => {
+  const now = Date.now();
+  assert.equal(visitEnded({ starts_at: now - 3600000, start_min: 600, end_min: 630 }), true);
+  assert.equal(visitEnded({ starts_at: now - 600000, start_min: 600, end_min: 630 }), false);
+});

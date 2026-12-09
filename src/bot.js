@@ -6,7 +6,8 @@ import * as db from "./db.js";
 import { localNow, addDays, weekday, isDate, openDays, freeSlots, fmtMin, fmtDate, parseHours, daysLabel } from "./time.js";
 import { parseIntent, parseService, parseStep, parseVenueFree, normPhone } from "./ai.js";
 import { log } from "./log.js";
-import { groupMessage, toAdmin, userRef } from "./admin.js";
+import { groupMessage, toAdmin, userRef, isAdmin } from "./admin.js";
+import * as core from "./core.js";
 import { settingsCallback, settingsText, settingsScreen, schedLabel } from "./settings.js";
 import { inlineAd, sendPromo } from "./promo.js";
 
@@ -24,7 +25,12 @@ export async function handleUpdate(env, upd) {
     if (["group", "supergroup"].includes(upd.message.chat.type)) await groupMessage(env, upd.message).catch(e => log(env, "error", "group", String(e)));
     return;
   }
-  if (upd.callback_query && upd.callback_query.message?.chat?.type && upd.callback_query.message.chat.type !== "private") return;
+  if (upd.callback_query && upd.callback_query.message?.chat?.type && upd.callback_query.message.chat.type !== "private") {
+    // moderation buttons in the admin chat (only ADMIN_IDS)
+    if (isAdmin(env, from.id)) await adminCallback(env, upd.callback_query).catch(e => log(env, "error", "admin.cb", (e && e.stack) || String(e)));
+    else await answer(env, upd.callback_query.id);
+    return;
+  }
   let u;
   try {
     const start = upd.message?.text?.match(/^\/start(?:\s+(\S+))?/);
@@ -44,7 +50,7 @@ export async function handleUpdate(env, upd) {
 }
 
 // ---------- keyboards & small screens
-const menuKb = lang => { const T = tx(lang); return reply([[T.menuFind, T.menuMy], [T.menuVenue, T.menuHelp], [T.menuLang]]); };
+const menuKb = lang => { const T = tx(lang); return reply([[T.menuFind, T.menuMy], [T.menuVenue, T.menuHelp], [{ text: T.nearBtn, request_location: true }, T.menuLang]]); };
 const MENU = {};
 for (const lang of ["ru", "uz"]) { const T = tx(lang); Object.assign(MENU, { [T.menuFind]: "find", [T.menuMy]: "my", [T.menuVenue]: "venue", [T.menuHelp]: "help", [T.menuLang]: "lang" }); }
 
@@ -57,8 +63,7 @@ function dayLabel(lang, date, today) {
   if (date === addDays(today, 1)) return `${T.tomorrow} ${fmtDate(date)}`;
   return `${T.wd[weekday(date)]} ${fmtDate(date)}`;
 }
-const who = (name, username, phone, uid) =>
-  `<a href="tg://user?id=${uid}">${esc(name || "—")}</a>` + (username ? ` @${esc(username)}` : "") + (phone ? ` · ${esc(phone)}` : "");
+const who = core.who;   // app clients (negative ids) are shown by name + phone
 const appUrl = (env, hash = "") => env.PUBLIC_URL ? env.PUBLIC_URL.replace(/\/$/, "") + "/app" + hash : null;
 const appBtn = (lang, env, hash = "") => appUrl(env) ? [{ text: t(lang, "appBtn"), web_app: { url: appUrl(env, hash) } }] : null;
 const venueLink = async (env, v) => `https://t.me/${await botUsername(env)}?start=v${v.id}`;
@@ -81,17 +86,10 @@ async function onMessage(env, u, m) {
   }
   if (text === "/cancel") return mainMenu(env, u, t(u.lang, "cancelled"));
   if (text === "/promo") return sendPromo(env, u.id);
-  if (text === "/delete_my_data") {
-    for (const b of await db.userBookings(env, u.id)) {
-      if (b.starts_at > Date.now() && await db.cancelBooking(env, b.id, "cancelled_client")) {
-        const owner = await db.getUser(env, b.owner_id);
-        await send(env, b.owner_id, t(owner?.lang, "clientCancelled", { name: b.venue }, b.service, fmtDate(b.date), fmtMin(b.start_min), esc(u.name)));
-      }
-    }
-    await db.forgetUser(env, u.id);
-    return send(env, u.id, t(u.lang, "dataDeleted"), menuKb(u.lang));
-  }
-  if (text === "/help") return send(env, u.id, t(u.lang, "help"), menuKb(u.lang));
+  if (text === "/delete_my_data")   // deletes everything, so it asks first
+    return send(env, u.id, t(u.lang, "eraseAsk"), ik([[btn(t(u.lang, "eraseYes"), "ER")], [btn(t(u.lang, "eraseNo"), "ERN")]]));
+  if (text === "/app" || text === t(u.lang, "appMenuBtn")) return appScreen(env, u);
+  if (text === "/help") return helpScreen(env, u);
   if (text === "/my") return myBookings(env, u);
   if (text === "/venue") return venueHome(env, u);
   if (text === "/lang") return send(env, u.id, t(u.lang, "chooseLang"), ik([[btn("🇺🇿 O'zbekcha", "L:uz"), btn("🇷🇺 Русский", "L:ru")]]));
@@ -103,10 +101,22 @@ async function onMessage(env, u, m) {
     if (action === "find") return pickCategory(env, u);
     if (action === "my") return myBookings(env, u);
     if (action === "venue") return venueHome(env, u);
-    if (action === "help") return send(env, u.id, t(u.lang, "help"), menuKb(u.lang));
+    if (action === "help") return helpScreen(env, u);
     if (action === "lang") return send(env, u.id, t(u.lang, "chooseLang"), ik([[btn("🇺🇿 O'zbekcha", "L:uz"), btn("🇷🇺 Русский", "L:ru")]]));
   }
 
+  if (m.location) return onLocation(env, u, st, m.location);
+  if (st?.s === "review_text" && text && !text.startsWith("/")) {
+    await core.reviewText(env, u, st.rid, text);
+    await db.setState(env, u.id, null);
+    return send(env, u.id, t(u.lang, "reviewSaved"), menuKb(u.lang));
+  }
+  if (st?.s === "reply_text" && text && !text.startsWith("/")) {
+    const r = await core.replyReview(env, u, st.rid, text);
+    await db.setState(env, u.id, null);
+    return send(env, u.id, r.ok ? t(u.lang, "replySaved") : t(u.lang, "reviewExists"), menuKb(u.lang));
+  }
+  if (st?.s === "set_loc") { await db.setState(env, u.id, null); return panel(env, u, null, st.vid); }
   if (st?.s === "phone") return phoneStep(env, u, st, m);
   if (st?.s === "reg") return regText(env, u, st, m);
   if (st?.s === "edit_hours") return editHoursText(env, u, st, text);
@@ -128,6 +138,12 @@ async function onMessage(env, u, m) {
 }
 
 async function startParam(env, u, p) {
+  const lm = p.match(/^link_([A-Z0-9]{16})$/);   // "link with Telegram" from the Android app
+  if (lm) {
+    const c = await db.peekLinkCode(env, lm[1], "app2tg");
+    if (!c) return send(env, u.id, t(u.lang, "linkBad"), menuKb(u.lang));
+    return send(env, u.id, t(u.lang, "linkAsk"), ik([[btn(t(u.lang, "linkYes"), "LK:" + lm[1])], [btn(t(u.lang, "eraseNo"), "ERN")]]));
+  }
   const vm = p.match(/^v(\d+)$/);
   if (vm) {
     await send(env, u.id, t(u.lang, "welcome", u.name), menuKb(u.lang));
@@ -173,12 +189,19 @@ async function freeSearch(env, u, text) {
 async function venueCard(env, u, vid, msgId, hint = "") {
   const v = await db.getVenue(env, vid);
   if (!v) return show(env, u.id, msgId, t(u.lang, "notFound"), ik(chunk(CATS.map(c => btn(catLabel(u.lang, c), "C:" + c)), 2)));
-  const card = t(u.lang, "venueCard", v, CAT_ICON[v.category] || "✨", schedLabel(u.lang, v), "") + (v.description ? `\n\n<i>${esc(v.description)}</i>` : "");
+  const rating = t(u.lang, "ratingLine", v);
+  const card = t(u.lang, "venueCard", v, CAT_ICON[v.category] || "✨", schedLabel(u.lang, v), "") + (rating ? "\n" + rating : "") + (v.description ? `\n\n<i>${esc(v.description)}</i>` : "");
+  if (v.hidden) return show(env, u.id, msgId, card + "\n\n" + t(u.lang, "venueOnCheck"), ik([[btn(t(u.lang, "back"), "cats")]]));
   if (!v.active) return show(env, u.id, msgId, card + "\n\n" + t(u.lang, "venueOff"), ik([[btn(t(u.lang, "back"), "cats")]]));
   const svcs = await db.services(env, vid);
   if (!svcs.length) return show(env, u.id, msgId, card + "\n\n" + t(u.lang, "noServices"), ik([[btn(t(u.lang, "back"), "cats")]]));
   const rows = svcs.map(s => [btn(t(u.lang, "svc", s), `S:${s.id}${hint}`)]);
   if (appUrl(env)) rows.push(appBtn(u.lang, env, "#v=" + v.id));
+  const extra = [];
+  if (v.rating_n) extra.push(btn(t(u.lang, "reviewsBtn", v.rating_n), "RVL:" + v.id));
+  if (v.lat != null) extra.push(link(t(u.lang, "mapBtn"), core.mapUrl(v)));
+  if (extra.length) rows.push(extra);
+  if (v.owner_id !== u.id) rows.push([btn(t(u.lang, "complainBtn"), "CM:" + v.id)]);
   rows.push([btn(t(u.lang, "back"), "cats")]);
   // with a logo: the card is a photo with a caption (a photo message can't be edited into text, so it is a new message)
   if (v.photo) {
@@ -193,7 +216,7 @@ async function svcVenue(env, sid) {
   const s = await db.getService(env, sid);
   if (!s || !s.active) return {};
   const v = await db.getVenue(env, s.venue_id);
-  if (!v || !v.active) return {};
+  if (!v || !v.active || v.hidden) return {};
   return { s, v };
 }
 
@@ -272,12 +295,8 @@ async function doBook(env, u, msgId, sid, date, min) {
   const day = dayLabel(u.lang, date, localNow(v.tz).date);
   if (msgId) await show(env, u.id, msgId, t(u.lang, "booked", v, s, day, fmtMin(+min)), null);
   else await send(env, u.id, t(u.lang, "booked", v, s, day, fmtMin(+min)), menuKb(u.lang));
-  // tell the owner, in the owner's language
-  const owner = await db.getUser(env, v.owner_id);
-  const ol = owner?.lang || "ru";
-  await send(env, v.owner_id, t(ol, "newBooking", v, s, dayLabel(ol, date, localNow(v.tz).date), fmtMin(+min), who(u.name, u.username, u.phone, u.id)),
-    ik([[btn(t(ol, "ownerCancelBtn", fmtMin(+min)), "OX:" + r)]]));
-  await toAdmin(env, `📅 <b>Новая запись</b> #${r}\n🏪 ${esc(v.name)} — ${esc(s.name)}\n🕘 ${fmtDate(date)}, ${fmtMin(+min)}\n👤 ${userRef(u.name, u.username, u.id)}`);
+  // tell the owner (chat + app push), in the owner's language; and the admin chat
+  await core.bookedNotify(env, u, v, s, date, +min, r);
 }
 
 // ---------- client: my bookings
@@ -299,10 +318,7 @@ async function clientCancel(env, u, msgId, bid, sure) {
   if (!b || b.user_id !== u.id || b.status !== "active" || b.starts_at <= Date.now()) return myBookings(env, u, msgId);
   if (!sure) return show(env, u.id, msgId, t(u.lang, "cancelAsk") + "\n\n" + t(u.lang, "bookingLine", { ...b, time: fmtMin(b.start_min) }, fmtDate(b.date)),
     ik([[btn(t(u.lang, "cancelYes"), "XY:" + b.id), btn(t(u.lang, "cancelNo"), "my")]]));
-  if (await db.cancelBooking(env, b.id, "cancelled_client")) {
-    const owner = await db.getUser(env, b.owner_id);
-    await send(env, b.owner_id, t(owner?.lang, "clientCancelled", { name: b.venue }, b.service, fmtDate(b.date), fmtMin(b.start_min), who(u.name, u.username, u.phone, u.id)));
-  }
+  if (await db.cancelBooking(env, b.id, "cancelled_client")) await core.clientCancelledNotify(env, b, u);
   await show(env, u.id, msgId, t(u.lang, "cancelDone"), null);
   return myBookings(env, u);
 }
@@ -335,12 +351,15 @@ async function panel(env, u, msgId, vid) {
     [btn(T.pToday, `PD:${v.id}:${today}`), btn(T.pTomorrow, `PD:${v.id}:${addDays(today, 1)}`)],
     [btn(T.pServices, "PS:" + v.id), btn(T.pSettings, "G:" + v.id)],
     [btn(T.pLink, "PL:" + v.id), btn(T.pQr, "PQ:" + v.id)],
+    [btn(T.reviewsBtn(v.rating_n || 0), "RVL:" + v.id), btn(T.pMap + (v.lat != null ? " ✅" : ""), "PM:" + v.id)],
     [btn(v.active ? T.pPause : T.pResume, "PP:" + v.id)],
   ];
   const all = await db.ownerVenues(env, u.id);
   if (all.length > 1) rows.push([btn(T.pAll, "PV")]);
   else if (all.length < 5) rows.push([btn(T.pNew, "new")]);
-  return show(env, u.id, msgId, t(u.lang, "panel", v, catLabel(u.lang, v.category), schedLabel(u.lang, v), "", n), ik(rows));
+  const rating = t(u.lang, "ratingLine", v);
+  return show(env, u.id, msgId, t(u.lang, "panel", v, catLabel(u.lang, v.category), schedLabel(u.lang, v), "", n) + (rating ? "\n" + rating : "") +
+    (v.hidden ? "\n\n" + t(u.lang, "venueHiddenOwner", v.name) : ""), ik(rows));
 }
 
 async function ownerDay(env, u, msgId, vid, date) {
@@ -352,7 +371,10 @@ async function ownerDay(env, u, msgId, vid, date) {
   const nav = [btn("◀️", `PD:${v.id}:${addDays(date, -1)}`), btn("▶️", `PD:${v.id}:${addDays(date, 1)}`)];
   if (!list.length) return show(env, u.id, msgId, t(u.lang, "dayEmpty", day), ik([nav, back]));
   const lines = list.map(b => t(u.lang, "dayLine", { time: fmtMin(b.start_min), service: b.service, who: who(b.client_name, null, b.client_phone, b.user_id) }));
-  const rows = list.filter(b => b.starts_at > Date.now()).slice(0, 20).map(b => [btn(t(u.lang, "ownerCancelBtn", fmtMin(b.start_min)), "OX:" + b.id)]);
+  const now = Date.now();
+  const rows = list.filter(b => b.starts_at > now).slice(0, 20).map(b => [btn(t(u.lang, "ownerCancelBtn", fmtMin(b.start_min)), "OX:" + b.id)]);
+  // a visit time passed: the owner can mark "didn't come" (such a booking can't be rated)
+  rows.unshift(...list.filter(b => b.starts_at <= now && b.starts_at > now - 2 * 86400000).slice(0, 10).map(b => [btn(t(u.lang, "noShowBtn", fmtMin(b.start_min)), "NS:" + b.id)]));
   return show(env, u.id, msgId, t(u.lang, "dayList", day) + "\n\n" + lines.join("\n"), ik([...rows, nav, back]));
 }
 
@@ -362,10 +384,7 @@ async function ownerCancel(env, u, msgId, bid, sure) {
   if (b.status !== "active") return show(env, u.id, msgId, t(u.lang, "cancelDone"), ik([[btn(t(u.lang, "back"), `PD:${b.venue_id}:${b.date}`)]]));
   if (!sure) return show(env, u.id, msgId, t(u.lang, "cancelAsk") + `\n\n📅 ${fmtDate(b.date)}, <b>${fmtMin(b.start_min)}</b> — ${esc(b.service)}\n👤 ${who(b.client_name, null, b.client_phone, b.user_id)}`,
     ik([[btn(t(u.lang, "cancelYes"), "OXY:" + b.id), btn(t(u.lang, "cancelNo"), `PD:${b.venue_id}:${b.date}`)]]));
-  if (await db.cancelBooking(env, b.id, "cancelled_venue")) {
-    const c = await db.getUser(env, b.user_id);
-    await send(env, b.user_id, t(c?.lang, "venueCancelled", { name: b.venue }, b.service, fmtDate(b.date), fmtMin(b.start_min)));
-  }
+  if (await db.cancelBooking(env, b.id, "cancelled_venue")) await core.venueCancelledNotify(env, b);
   return ownerDay(env, u, msgId, b.venue_id, b.date);
 }
 
@@ -571,7 +590,7 @@ async function regFinish(env, u, msgId, st) {
   if (msgId) await show(env, u.id, msgId, "✅", null);
   const svcs = await db.services(env, v.id);
   await toAdmin(env, `🏪 <b>Новое заведение</b> #${v.id}\n${CAT_ICON[v.category] || "✨"} ${esc(v.name)}` + (v.city ? ` · ${esc(v.city)}` : "") +
-    (v.phone ? `\n📞 ${esc(v.phone)}` : "") + `\n✂️ Услуг: ${svcs.length}\n👤 ${userRef(u.name, u.username, u.id)}\n🔗 ${l}`);
+    (v.phone ? `\n📞 ${esc(v.phone)}` : "") + `\n✂️ Услуг: ${svcs.length}\n👤 ${userRef(u.name, u.username, u.id)}\n🔗 ${l}`, { uid: u.id });
   return send(env, u.id, t(u.lang, "venueReady", v, l),
     ik([[link(t(u.lang, "share"), `https://t.me/share/url?url=${encodeURIComponent(l)}&text=${encodeURIComponent(t(u.lang, "shareText", v))}`)],
       [btn(t(u.lang, "pQr"), "PQ:" + v.id), btn(t(u.lang, "menuVenue"), "P:" + v.id)]]));
@@ -680,6 +699,72 @@ async function onCallback(env, u, q) {
         ik([[link(t(u.lang, "share"), `https://t.me/share/url?url=${encodeURIComponent(l)}&text=${encodeURIComponent(t(u.lang, "shareText", v))}`)]]));
     }
     case "PV": return venueHome(env, u, msgId);
+
+    // ratings: RV:<booking>:<stars> from the prompt after a visit
+    case "RV": {
+      const r = await core.addReview(env, u, +a, +b);
+      if (r.error) return show(env, u.id, msgId, t(u.lang, r.error === "exists" ? "reviewExists" : r.error === "not_yet" ? "reviewNotYet" : "venueOff"), null);
+      await show(env, u.id, msgId, `${t(u.lang, "stars", r.review.stars)}`, null);
+      await db.setState(env, u.id, { s: "review_text", rid: r.review.id });
+      return send(env, u.id, t(u.lang, "reviewThanks"), ik([[btn(t(u.lang, "skip"), "RVS")]]));
+    }
+    case "RVS": {
+      await db.setState(env, u.id, null);
+      return show(env, u.id, msgId, t(u.lang, "reviewSaved"), null);
+    }
+    case "RVL": {   // reviews of a venue; the owner gets "reply" buttons
+      const v = await db.getVenue(env, +a);
+      if (!v) return;
+      const list = await db.venueReviews(env, v.id, 10);
+      const mine = v.owner_id === u.id;
+      const lines = list.map((r, i) => `${i + 1}. ` + t(u.lang, "reviewLine", r));
+      const rows = mine ? list.map((r, i) => r.reply ? null : [btn(t(u.lang, "replyBtn", i + 1), "RR:" + r.id)]).filter(Boolean).slice(0, 8) : [];
+      rows.push([btn(t(u.lang, "back"), mine ? "P:" + v.id : "V:" + v.id)]);
+      return send(env, u.id, t(u.lang, "reviewsTitle", v, t(u.lang, "ratingLine", v)) + "\n\n" + (lines.join("\n\n") || t(u.lang, "noReviews")), ik(rows));
+    }
+    case "RR": {
+      const r = await db.getReview(env, +a);
+      if (!r || r.owner_id !== u.id) return;
+      if (r.reply) return send(env, u.id, t(u.lang, "reviewExists"));
+      await db.setState(env, u.id, { s: "reply_text", rid: r.id });
+      return send(env, u.id, t(u.lang, "reviewLine", { ...r, name: "" }) + "\n\n" + t(u.lang, "replyWrite"));
+    }
+    // complaints
+    case "CM": {
+      const T = tx(u.lang);
+      return send(env, u.id, t(u.lang, "complainAsk"), ik([...core.REASONS.map(r => [btn(T.reasons[r], `CMR:${a}:${r}`)]), [btn(t(u.lang, "back"), "V:" + a)]]));
+    }
+    case "CMR": {
+      const r = await core.complain(env, u, +a, b, null);
+      const key = r.ok ? "complainDone" : r.error === "exists" ? "complainAlready" : r.error === "limit" ? "complainLimit" : "venueOff";
+      return show(env, u.id, msgId, t(u.lang, key), null);
+    }
+    case "NS": {
+      const bk = await db.getBooking(env, +a);
+      if (!bk || bk.owner_id !== u.id || bk.starts_at > Date.now()) return;
+      await db.setNoShow(env, bk.id);
+      await send(env, u.id, t(u.lang, "noShowDone"));
+      return ownerDay(env, u, msgId, bk.venue_id, bk.date);
+    }
+    case "PM": {
+      if (!(await ownedVenue(env, u, +a))) return venueHome(env, u, msgId);
+      await db.setState(env, u.id, { s: "set_loc", vid: +a });
+      return send(env, u.id, t(u.lang, "mapAsk"), { keyboard: [[{ text: t(u.lang, "mapSendHere"), request_location: true }], [{ text: t(u.lang, "back") }]], resize_keyboard: true, one_time_keyboard: true });
+    }
+    // accounts
+    case "LK": {
+      const c = await db.takeLinkCode(env, a, "app2tg");
+      if (!c) return show(env, u.id, msgId, t(u.lang, "linkBad"), null);
+      await core.linkAccounts(env, c.user_id, u.id);
+      return show(env, u.id, msgId, t(u.lang, "linkDone"), null);
+    }
+    case "AP": return appScreen(env, u);
+    case "ER": {
+      await show(env, u.id, msgId, "⏳", null);
+      await core.eraseUser(env, u.id);
+      return send(env, u.id, t(u.lang, "dataDeleted"), { remove_keyboard: true });
+    }
+    case "ERN": return show(env, u.id, msgId, t(u.lang, "cancelled"), null);
     case "PQ": {
       const v = await ownedVenue(env, u, +a);
       if (!v) return venueHome(env, u, msgId);
@@ -772,6 +857,7 @@ export async function reminders(env) {
   const due = await db.dueReminders(env, Date.now());
   for (const b of due) {
     await db.markReminded(env, b.id);   // first mark: a crash must not send it twice
+    if (b.user_id < 0) continue;        // app users: the reminder is scheduled on the phone (works offline)
     const c = await db.getUser(env, b.user_id);
     await send(env, b.user_id, t(c?.lang, "reminder", { name: b.venue, address: b.address }, b.service, fmtMin(b.start_min)));
   }
@@ -789,6 +875,7 @@ export async function setupBot(env, url) {
       { command: "my", description: T.menuMy.replace(/^\S+\s/, "") },
       { command: "venue", description: T.menuVenue.replace(/^\S+\s/, "") },
       { command: "help", description: T.menuHelp.replace(/^\S+\s/, "") },
+      { command: "app", description: T.appMenuBtn.replace(/^\S+\s/, "") },
       { command: "cancel", description: lang === "ru" ? "Отменить текущий шаг" : "Joriy qadamni bekor qilish" },
     ];
     await tg(env, "setMyCommands", { commands, ...(lang === "ru" ? {} : { language_code: lang }) }, { quiet: true });
@@ -803,4 +890,50 @@ export async function setupBot(env, url) {
   }
   if (appUrl(env)) out.menu = await tg(env, "setChatMenuButton", { menu_button: { type: "web_app", text: "Navbat", web_app: { url: appUrl(env) } } }, { quiet: true });
   return out;
+}
+
+// ---------- help with the app button
+async function helpScreen(env, u) {
+  await send(env, u.id, t(u.lang, "help"), menuKb(u.lang));
+  return send(env, u.id, "📱", ik([[btn(t(u.lang, "appMenuBtn"), "AP")]]));
+}
+
+// ---------- the Android app: a 6-digit code logs the app into this same account
+async function appScreen(env, u) {
+  const code = core.randomCode(6, true);
+  await db.addLinkCode(env, code, u.id, "tg2app", 10 * 60000);
+  const rows = env.PLAY_URL ? [[link(t(u.lang, "playBtn"), env.PLAY_URL)]] : [];
+  return send(env, u.id, t(u.lang, "appText", code, !!env.PLAY_URL), rows.length ? ik(rows) : null);
+}
+
+// ---------- a location: the owner's venue point, or "nearby" for a client
+async function onLocation(env, u, st, loc) {
+  if (!core.validPoint(loc.latitude, loc.longitude)) return send(env, u.id, t(u.lang, "unknown"), menuKb(u.lang));
+  if (st?.s === "set_loc") {
+    const v = await ownedVenue(env, u, st.vid);
+    await db.setState(env, u.id, null);
+    if (!v) return mainMenu(env, u);
+    await db.updateVenue(env, v.id, { lat: +loc.latitude.toFixed(6), lng: +loc.longitude.toFixed(6) });
+    await send(env, u.id, t(u.lang, "mapSaved"), menuKb(u.lang));
+    return panel(env, u, null, v.id);
+  }
+  const list = await core.nearVenues(env, loc.latitude, loc.longitude, 10);
+  if (!list.length) return send(env, u.id, t(u.lang, "nearNone"), ik(chunk(CATS.map(c => btn(catLabel(u.lang, c), "C:" + c)), 2)));
+  const rows = list.map(v => [btn(`${CAT_ICON[v.category] || "✨"} ${v.name} · ${core.fmtKm(v.km)}` + (v.rating_n ? ` · ⭐${(v.rating_sum / v.rating_n).toFixed(1)}` : ""), "V:" + v.id)]);
+  return send(env, u.id, t(u.lang, "nearTitle"), ik(rows));
+}
+
+// ---------- admin chat: moderation buttons (AV restore, AD delete venue, AH hide review)
+async function adminCallback(env, q) {
+  const [cmd, a] = (q.data || "").split(":");
+  const chat = q.message.chat.id, mid = q.message.message_id;
+  const note = async s => {
+    await answer(env, q.id, s);
+    await tg(env, "editMessageReplyMarkup", { chat_id: chat, message_id: mid, reply_markup: { inline_keyboard: [] } }, { quiet: true });
+    await send(env, chat, s, null, { reply_to_message_id: mid });
+  };
+  if (cmd === "AV") { const v = await core.adminRestore(env, +a); return note(v ? `✅ «${v.name}» возвращено в поиск.` : "Не найдено."); }
+  if (cmd === "AD") { const v = await core.adminRemove(env, +a); return note(v ? `🗑 «${v.name}» удалено, записи отменены, клиенты уведомлены.` : "Не найдено."); }
+  if (cmd === "AH") { const r = await db.hideReview(env, +a); return note(r ? "🙈 Отзыв скрыт." : "Не найдено."); }
+  return answer(env, q.id);
 }

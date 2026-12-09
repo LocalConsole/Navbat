@@ -149,6 +149,9 @@ input[type=time]::-webkit-calendar-picker-indicator{display:none}
 @keyframes s{to{transform:rotate(360deg)}}
 .sum{font-size:14.5px;color:var(--mu);margin:14px 2px 2px;display:flex;flex-wrap:wrap;gap:4px 14px}
 .sum b{color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}
+.stars{color:#f59e0b;letter-spacing:1px}
+.rv{margin-bottom:10px}.rv .row{display:flex;justify-content:space-between;gap:8px}.rv p{margin:6px 0 0}.rv .reply{padding:8px 10px;border-radius:10px;background:var(--soft);font-size:14px}.rv .reply .lbl{display:block;font-size:12px;opacity:.7}
+.rate{display:flex;justify-content:center;gap:6px;margin:6px 0 16px}.rate button{font-size:38px;line-height:1;background:none;border:0;color:var(--line);cursor:pointer;padding:4px}.rate button.on{color:#f59e0b}
 .badge{font-size:12px;font-weight:700;padding:4px 9px;border-radius:99px;background:var(--soft);color:var(--oink)}
 .badge.off{background:var(--line);color:var(--mu)}
 .badge.live::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin-right:6px;vertical-align:1px}
@@ -250,6 +253,15 @@ const TX = {
     client: "Mijoz", write: "Yozish", leadM: m => m === 0 ? "darhol" : m < 60 ? `${m} daq` : m < 1440 ? `${m / 60} soat` : `${m / 1440} kun`, off: "dam olish", every: "har",
   },
 };
+// ratings, reviews, complaints (2026-12)
+Object.assign(TX.ru, { reviews: "Отзывы", noReviews: "Отзывов пока нет", rate: "Оценить", rateQ: "Как всё прошло?", rateText: "Пара слов (по желанию)", send: "Отправить",
+  rated: "Спасибо за оценку!", reviewedS: "оценено", complain: "Пожаловаться", complainQ: "Что не так?", complained: "Жалоба отправлена, мы проверим",
+  eExists: "Вы уже это отправляли", eLimitC: "Слишком много жалоб, попробуйте позже", eOwn: "Это ваше заведение", onCheck: "Заведение на проверке — запись временно закрыта", owner: "Ответ заведения",
+  reasons: { nosuch: "Такого места нет", fraud: "Обман / мошенничество", rude: "Грубость", wrong: "Неверные данные", other: "Другое" } });
+Object.assign(TX.uz, { reviews: "Fikrlar", noReviews: "Hozircha fikr yo'q", rate: "Baholash", rateQ: "Hammasi qanday o'tdi?", rateText: "Bir-ikki so'z (ixtiyoriy)", send: "Yuborish",
+  rated: "Baho uchun rahmat!", reviewedS: "baholangan", complain: "Shikoyat qilish", complainQ: "Nima noto'g'ri?", complained: "Shikoyat yuborildi, tekshiramiz",
+  eExists: "Buni allaqachon yuborgansiz", eLimitC: "Shikoyatlar juda ko'p, keyinroq urinib ko'ring", eOwn: "Bu sizning muassasangiz", onCheck: "Muassasa tekshiruvda — yozilish vaqtincha yopiq", owner: "Muassasa javobi",
+  reasons: { nosuch: "Bunday joy yo'q", fraud: "Aldov / firibgarlik", rude: "Qo'pollik", wrong: "Noto'g'ri ma'lumot", other: "Boshqa" } });
 let L = TX.ru, LANG = "ru";
 
 // ---------- state & helpers
@@ -296,7 +308,8 @@ const okHaptic = () => { try { IN_TG && tg.HapticFeedback.notificationOccurred("
 function toast(msg) { document.querySelectorAll(".toast").forEach(e => e.remove()); const d = document.createElement("div"); d.className = "toast"; d.textContent = msg; document.body.appendChild(d); setTimeout(() => d.remove(), 2800); }
 const confirmBox = msg => new Promise(res => IN_TG ? tg.showConfirm(msg, ok => res(ok)) : res(confirm(msg)));
 const openLink = u => IN_TG ? (/^https:\/\/t\.me\//.test(u) ? tg.openTelegramLink(u) : tg.openLink(u)) : window.open(u, "_blank");
-const mapUrl = v => "https://yandex.uz/maps/?text=" + encodeURIComponent([v.city, v.address].filter(Boolean).join(", "));
+const mapUrl = v => v.lat != null ? `https://yandex.uz/maps/?pt=${v.lng},${v.lat}&z=17&l=map` : "https://yandex.uz/maps/?text=" + encodeURIComponent([v.city, v.address].filter(Boolean).join(", "));
+const starsTxt = n => "★".repeat(Math.round(n)) + "☆".repeat(5 - Math.round(n));
 
 async function api(path, opts = {}) {
   const isBlob = opts.body instanceof Blob;
@@ -356,7 +369,7 @@ async function loadVenues() {
     const qp = new URLSearchParams(); if (S.cat) qp.set("cat", S.cat); if (S.q.trim()) qp.set("q", S.q.trim());
     const r = await api("/venues?" + qp);
     if (n !== vreq || !$("#vl")) return;
-    $("#vl").innerHTML = r.venues.length ? `<div class="list">${r.venues.map(v => `<button class="vc" data-v="${v.id}">${avatar(v)}<div><b>${esc(v.name)}</b><div class="mu">${catIcon(v.category)} ${esc(catName(v.category))}</div>${v.address || v.city ? `<div class="mu">${esc(v.address || v.city)}</div>` : ""}</div>${v.from ? `<span class="from">${L.from(money(v.from))}</span>` : ""}</button>`).join("")}</div>`
+    $("#vl").innerHTML = r.venues.length ? `<div class="list">${r.venues.map(v => `<button class="vc" data-v="${v.id}">${avatar(v)}<div><b>${esc(v.name)}</b><div class="mu">${catIcon(v.category)} ${esc(catName(v.category))}${v.ratingN ? ` · <span class="stars">★ ${v.rating.toFixed(1)}</span>` : ""}</div>${v.address || v.city ? `<div class="mu">${esc(v.address || v.city)}</div>` : ""}</div>${v.from ? `<span class="from">${L.from(money(v.from))}</span>` : ""}</button>`).join("")}</div>`
       : `<div class="empty"><div class="ic">${ic('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', 28)}</div><b>${L.none}</b>${L.noneSub}</div>`;
     document.querySelectorAll(".vc[data-v]").forEach(b => b.onclick = () => { haptic(); go("venue", { id: +b.dataset.v }); });
   } catch { if ($("#vl")) $("#vl").innerHTML = `<div class="empty">${L.err}</div>`; }
@@ -375,7 +388,7 @@ async function screenVenue({ id }) {
   const todayW = wdOf(v.today);
   const order = [1, 2, 3, 4, 5, 6, 0];
   app.innerHTML = backBtn() + `
-  <div class="vhead">${avatar(v)}<div><h1 style="font-size:26px">${esc(v.name)}</h1><p class="mu sm" style="margin-top:4px">${catIcon(v.category)} ${esc(catName(v.category))}</p></div></div>
+  <div class="vhead">${avatar(v)}<div><h1 style="font-size:26px">${esc(v.name)}</h1><p class="mu sm" style="margin-top:4px">${catIcon(v.category)} ${esc(catName(v.category))}${v.ratingN ? ` · <span class="stars">★ ${v.rating.toFixed(1)}</span> (${v.ratingN})` : ""}</p></div></div>
   ${v.description ? `<p style="margin:0 2px 14px">${esc(v.description)}</p>` : ""}
   <div class="card meta">
     ${v.address || v.city ? `<a href="#" id="map">${I.pin}<span>${esc([v.city, v.address].filter(Boolean).join(", "))}</span></a>` : ""}
@@ -383,7 +396,10 @@ async function screenVenue({ id }) {
     <div>${I.clock}<div class="wk">${order.map(d => `<span class="${d === todayW ? "now" : ""}">${S.me.wd[LANG][d]}</span><span class="${d === todayW ? "now" : ""}">${v.week[d] ? hm(v.week[d][0]) + "–" + hm(v.week[d][1]) : L.off}</span>`).join("")}</div></div>
   </div>
   <h3>${L.services}</h3>
-  ${!v.active ? `<div class="card mu">${L.paused}</div>` : v.services.map(s => `<button class="svc" data-s="${s.id}"><div class="n"><b>${esc(s.name)}</b><span class="mu sm">${dur(s.duration)}</span></div><span class="p">${price(s.price)}</span></button>`).join("")}`;
+  ${v.onCheck ? `<div class="card mu">${L.onCheck}</div>` : !v.active ? `<div class="card mu">${L.paused}</div>` : v.services.map(s => `<button class="svc" data-s="${s.id}"><div class="n"><b>${esc(s.name)}</b><span class="mu sm">${dur(s.duration)}</span></div><span class="p">${price(s.price)}</span></button>`).join("")}`;
+  app.insertAdjacentHTML("beforeend", `<h3>${L.reviews}</h3><div id="rvs"><div class="spin"></div></div>${!v.mine ? `<div style="margin-top:18px;text-align:center"><button class="pill red" id="cmp">${L.complain}</button></div>` : ""}`);
+  api(`/venues/${v.id}/reviews`).then(r => { if (!$("#rvs")) return; $("#rvs").innerHTML = r.reviews.length ? r.reviews.slice(0, 15).map(x => `<div class="card rv"><div class="row"><b>${esc(x.name)}</b><span class="stars">${starsTxt(x.stars)}</span></div>${x.text ? `<p>${esc(x.text)}</p>` : ""}${x.reply ? `<p class="reply"><span class="lbl">${L.owner}</span>${esc(x.reply)}</p>` : ""}</div>`).join("") : `<p class="mu sm">${L.noReviews}</p>`; }).catch(() => { if ($("#rvs")) $("#rvs").innerHTML = ""; });
+  if ($("#cmp")) $("#cmp").onclick = () => complainSheet(v);
   if ($("#map")) $("#map").onclick = e => { e.preventDefault(); openLink(mapUrl(v)); };
   document.querySelectorAll(".svc[data-s]").forEach(b => b.onclick = () => { haptic(); go("book", { v, sid: +b.dataset.s }); });
 }
@@ -471,11 +487,31 @@ async function screenMy() {
   ${r.upcoming.length ? r.upcoming.map(b => `<div style="margin-bottom:14px">${ticket(b, b.service, b.date, b.start, today)}
     <div style="display:flex;gap:8px;margin-top:8px"><button class="pill or" data-open="${b.venueId}">${esc(b.venue)} ${ic(EI.right, 14, 2.2)}</button>${b.canCancel ? `<button class="pill red" data-x="${b.id}">${L.cancel}</button>` : ""}</div></div>`).join("")
     : `<div class="empty"><div class="ic">${I.my.replace("<svg ", '<svg width="28" height="28" ')}</div><b>${L.myNone}</b>${L.myNoneSub}<div style="margin-top:18px"><button class="btn sm" style="margin:0 auto" onclick="setTab('find')">${L.findBtn}</button></div></div>`}
-  ${r.history.length ? `<h3>${L.history}</h3>${r.history.map(b => `<div class="bk past"><div class="tm">${hm(b.start)}<small>${dd(b.date)}.${b.date.slice(5, 7)}</small></div><div><b>${esc(b.venue)}</b><div class="mu sm">${esc(b.service)} · ${st(b)}</div></div></div>`).join("")}` : ""}`;
+  ${r.history.length ? `<h3>${L.history}</h3>${r.history.map(b => `<div class="bk past"><div class="tm">${hm(b.start)}<small>${dd(b.date)}.${b.date.slice(5, 7)}</small></div><div><b>${esc(b.venue)}</b><div class="mu sm">${esc(b.service)} · ${st(b)}${b.reviewed ? " · ★ " + L.reviewedS : ""}</div>${b.canReview ? `<div class="acts"><button class="pill or" data-rate="${b.id}">★ ${L.rate}</button></div>` : ""}</div></div>`).join("")}` : ""}`;
+  document.querySelectorAll("[data-rate]").forEach(b => b.onclick = () => rateSheet(+b.dataset.rate));
   document.querySelectorAll("[data-open]").forEach(b => b.onclick = () => go("venue", { id: +b.dataset.open }));
   document.querySelectorAll("[data-x]").forEach(b => b.onclick = async () => {
     if (!(await confirmBox(L.cancelQ))) return;
     try { await api(`/my/${b.dataset.x}/cancel`, { method: "POST" }); toast(L.cancelled); haptic("medium"); screenMy(); } catch { toast(L.err); }
+  });
+}
+
+// ---------- rating after a visit and complaints
+function rateSheet(bid) {
+  let stars = 0;
+  const sh = sheet(`<h2>${L.rateQ}</h2><div class="rate">${[1, 2, 3, 4, 5].map(n => `<button data-n="${n}">★</button>`).join("")}</div>
+    <label class="f"><span>${L.rateText}</span><textarea class="in" id="rvT" rows="3" maxlength="500"></textarea></label><button class="btn" id="rvS" disabled>${L.send}</button>`);
+  sh.el.querySelectorAll("[data-n]").forEach(b => b.onclick = () => { stars = +b.dataset.n; haptic(); sh.el.querySelectorAll("[data-n]").forEach(x => x.classList.toggle("on", +x.dataset.n <= stars)); $("#rvS").disabled = false; });
+  $("#rvS").onclick = async () => {
+    try { await api("/reviews", { method: "POST", body: { booking: bid, stars, text: $("#rvT").value.trim() || null } }); sh.close(); toast(L.rated); haptic("medium"); screenMy(); }
+    catch (e) { toast(e.code === "exists" ? L.eExists : L.err); }
+  };
+}
+function complainSheet(v) {
+  const sh = sheet(`<h2>${L.complainQ}</h2><div class="list">${Object.entries(L.reasons).map(([k, s]) => `<button class="pill" style="width:100%;justify-content:flex-start;height:44px;margin-bottom:8px" data-r="${k}">${s}</button>`).join("")}</div>`);
+  sh.el.querySelectorAll("[data-r]").forEach(b => b.onclick = async () => {
+    try { await api(`/venues/${v.id}/complaint`, { method: "POST", body: { reason: b.dataset.r } }); sh.close(); toast(L.complained); }
+    catch (e) { sh.close(); toast(e.code === "exists" ? L.eExists : e.code === "limit" ? L.eLimitC : e.code === "own" ? L.eOwn : L.err); }
   });
 }
 

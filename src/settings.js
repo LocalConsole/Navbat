@@ -3,6 +3,7 @@
 import { send, show, ik, btn, chunk, esc } from "./tg.js";
 import { t, tx, CATS, CAT_ICON, leadLabel } from "./texts.js";
 import * as db from "./db.js";
+import { cancelVenueFuture } from "./core.js";
 import { week, scheduleText, customSlots, closedDates, parseHours, parseTimes, parseDates, fmtMin, fmtDate, localNow } from "./time.js";
 
 const HOURS = [[540, 1080], [600, 1200], [540, 1260], [600, 1320], [480, 1320], [0, 1440]];
@@ -254,12 +255,7 @@ export async function settingsCallback(env, u, msgId, cmd, a, b, c) {
       return true;
     }
     case "GDY": {
-      for (const bk of await db.futureBookings(env, v.id)) {
-        if (await db.cancelBooking(env, bk.id, "cancelled_venue")) {
-          const c2 = await db.getUser(env, bk.user_id);
-          await send(env, bk.user_id, t(c2?.lang, "venueCancelled", { name: v.name }, bk.service, fmtDate(bk.date), fmtMin(bk.start_min)));
-        }
-      }
+      await cancelVenueFuture(env, v);   // clients are told (chat or app push)
       await db.updateVenue(env, v.id, { active: 0, deleted: 1 });
       await show(env, u.id, msgId, T.deleted, null);
       return true;

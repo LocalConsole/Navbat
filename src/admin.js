@@ -10,13 +10,17 @@ const tzOf = env => +(env.DEFAULT_TZ ?? 300) || 0;
 export const isAdmin = (env, uid) => String(env.ADMIN_IDS || "").split(",").map(s => s.trim()).includes(String(uid));
 const adminChat = async env => { const v = await db.getMeta(env, "admin_chat"); return v ? Number(v) : null; };
 
-// send to the admin chat; follows a group → supergroup migration
-export async function toAdmin(env, text) {
+// send to the admin chat; follows a group → supergroup migration.
+// uid: the message mentions this user → it is deleted when the user deletes their data. kb: buttons (moderation).
+export async function toAdmin(env, text, { uid = null, kb = null } = {}) {
   const chat = await adminChat(env);
-  if (!chat) return;
-  let r = await tg(env, "sendMessage", { chat_id: chat, text, parse_mode: "HTML", disable_web_page_preview: true }, { quiet: true });
+  if (!chat) return null;
+  const body = { text, parse_mode: "HTML", disable_web_page_preview: true, ...(kb ? { reply_markup: kb } : {}) };
+  let r = await tg(env, "sendMessage", { chat_id: chat, ...body }, { quiet: true });
   const moved = r.parameters?.migrate_to_chat_id;
-  if (moved) { await db.setMeta(env, "admin_chat", moved); await tg(env, "sendMessage", { chat_id: moved, text, parse_mode: "HTML" }, { quiet: true }); }
+  if (moved) { await db.setMeta(env, "admin_chat", moved); r = await tg(env, "sendMessage", { chat_id: moved, ...body }, { quiet: true }); }
+  if (r.ok && uid) await db.addAdminMsg(env, r.result.chat?.id ?? (moved || chat), r.result.message_id, uid).catch(() => {});
+  return r.ok ? r.result : null;
 }
 
 export const userRef = (name, username, uid) => `<a href="tg://user?id=${uid}">${esc(name || "—")}</a>` + (username ? ` @${esc(username)}` : "");
@@ -68,6 +72,7 @@ async function sendBackup(env, chat) {
     r = await tgFile(env, "sendDocument", { chat_id: moved, caption }, { field: "document", name: `navbat-backup-${today}.json`, bytes: new TextEncoder().encode(json), type: "application/json" });
   }
   if (!r.ok) await log(env, "error", "backup", `${r.error_code} ${r.description}`);
+  else await db.addAdminMsg(env, r.result.chat?.id ?? chat, r.result.message_id, 0).catch(() => {});   // deleted after 30 days
   return r;
 }
 
@@ -78,8 +83,26 @@ export async function daily(env) {
   if ((await db.getMeta(env, "last_report")) === now.date) return;
   await db.setMeta(env, "last_report", now.date);   // first mark: a failure must not spam every 5 minutes
   await db.pruneMessages(env);
+  await db.pruneApp(env);
+  await purgeBackups(env);
   const chat = await adminChat(env);
   if (!chat) return;
   await toAdmin(env, await reportText(env));
   await sendBackup(env, await adminChat(env));
+}
+
+// backups older than 30 days leave the admin chat (the bot must be an admin of the group with "delete messages")
+async function purgeBackups(env) {
+  for (const m of await db.oldBackups(env, Date.now() - 30 * 86400000)) {
+    await tg(env, "deleteMessage", { chat_id: m.chat, message_id: m.msg_id }, { quiet: true });
+    await db.delAdminMsg(env, m.chat, m.msg_id);
+  }
+}
+
+// a user deleted their data: messages about them leave the admin chat too
+export async function eraseAdminTraces(env, uid) {
+  for (const m of await db.adminMsgsOf(env, uid)) {
+    await tg(env, "deleteMessage", { chat_id: m.chat, message_id: m.msg_id }, { quiet: true });
+    await db.delAdminMsg(env, m.chat, m.msg_id);
+  }
 }
