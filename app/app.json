@@ -3,14 +3,14 @@
     "name": "Navbat",
     "slug": "navbat-app",
     "scheme": "navbat",
-    "version": "1.0.4",
+    "version": "1.0.5",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#F4F5F9",
     "android": {
       "package": "uz.navbat.app",
-      "versionCode": 5,
+      "versionCode": 6,
       "adaptiveIcon": {
         "backgroundColor": "#EA580C",
         "foregroundImage": "./assets/android-icon-foreground.png",

@@ -93,10 +93,10 @@ function Bookings({ v, list }) {
     <View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -18 }} contentContainerStyle={{ paddingHorizontal: 18, gap: 8 }}>
         {days.map(d => { const on = d === date, off = !v.week[wdOf(d)] || (v.closed || []).includes(d); return (
-          <Press key={d} onPress={() => setDate(d)} style={{ width: 56, height: 72, borderRadius: 17, alignItems: "center", justifyContent: "center", gap: 3, backgroundColor: on ? c.or : c.card, borderWidth: 1, borderColor: on ? c.or : c.line, opacity: off && !on ? 0.5 : 1 }}>
+          <Press key={d} onPress={() => setDate(d)} style={{ width: 56, height: 88, borderRadius: 17, alignItems: "center", justifyContent: "center", gap: 2, backgroundColor: on ? c.or : c.card, borderWidth: 1, borderColor: on ? c.or : c.line, opacity: off && !on ? 0.5 : 1 }}>
             <Txt w="m" size={12} lines={1} adjustsFontSizeToFit minimumFontScale={0.75} color={on ? c.onOr : c.mu}>{d === today ? T.today : WD[lang][wdOf(d)]}</Txt>
             <Txt w="x" size={20} color={on ? c.onOr : c.ink}>{dayNum(d)}</Txt>
-            {count[d] ? <View style={{ position: "absolute", top: 5, right: 5, minWidth: 17, height: 17, borderRadius: 9, backgroundColor: on ? c.onOr : c.or, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 }}><Txt w="b" size={10.5} color={on ? c.or : c.onOr}>{count[d]}</Txt></View> : null}
+            <View style={{ height: 17, justifyContent: "center" }}>{count[d] ? <View style={{ minWidth: 20, height: 17, borderRadius: 9, backgroundColor: on ? c.onOr : c.or, alignItems: "center", justifyContent: "center", paddingHorizontal: 5 }}><Txt w="b" size={10.5} color={on ? c.or : c.onOr}>{count[d]}</Txt></View> : null}</View>
           </Press>); })}
       </ScrollView>
       <View style={{ marginTop: 14, gap: 10 }}>

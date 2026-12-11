@@ -5,7 +5,7 @@ import * as Application from "expo-application";
 
 // EXPO_PUBLIC_API (test builds only) points the app at a local `wrangler dev`
 export const BASES = process.env.EXPO_PUBLIC_API ? [process.env.EXPO_PUBLIC_API] : ["https://navbat-relay.onrender.com", "https://navbat-bot.navbat-bot.workers.dev"];
-export const VERSION = Application.nativeApplicationVersion || "1.0.4";
+export const VERSION = Application.nativeApplicationVersion || "1.0.5";
 let base = null, token = null;
 
 export async function loadToken() { token = await SecureStore.getItemAsync("token"); return token; }
