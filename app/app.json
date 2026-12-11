@@ -9,7 +9,7 @@
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#F4F5F9",
     "android": {
-      "package": "uz.navbat.app",
+      "package": "uz.navbatonline.app",
       "versionCode": 6,
       "adaptiveIcon": {
         "backgroundColor": "#EA580C",

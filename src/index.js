@@ -43,7 +43,7 @@ const PRIVACY = PAGE("Navbat — политика конфиденциально
 <p>O'chirish: ilovada «Yana» → «Barcha ma'lumotlarni o'chirish», botda <b>/delete_my_data</b> yoki <a href="/delete">/delete</a> sahifasida. Hammasi o'chiriladi: bazadan darhol, zaxira nusxalardan — 30 kun ichida.</p>
 <hr>
 <h1>Privacy policy (English)</h1>
-<p>Navbat (a Telegram bot and an Android app, package uz.navbat.app) lets people book visits to venues such as barbershops, salons, cafes and restaurants (including table reservations), and lets venue owners accept bookings.</p>
+<p>Navbat (a Telegram bot and an Android app, package uz.navbatonline.app) lets people book visits to venues such as barbershops, salons, cafes and restaurants (including table reservations), and lets venue owners accept bookings.</p>
 <ul><li><b>Data we store:</b> a random account number (or your Telegram ID if you use the bot), your name and phone number (required to book, so the venue can call you), your bookings and table reservations (with the number of guests), the ratings, reviews and complaints you leave, the venue details owners enter (including a map point and a logo), and a push-notification token. Bot messages are logged for 30 days for support.</li>
 <li><b>Location</b> is used only on your phone to show nearby places and is never sent to our server.</li>
 <li><b>Who sees it:</b> your name and phone are visible only to the venue you booked; ratings and reviews are public with your name. We do not sell or share data with third parties. Data is stored on Cloudflare; push notifications are delivered by Google Firebase. All traffic is encrypted (HTTPS).</li>
