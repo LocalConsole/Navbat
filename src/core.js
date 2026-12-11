@@ -5,6 +5,8 @@ import { t, tx, CAT_ICON } from "./texts.js";
 import { localNow, addDays, weekday, fmtMin, fmtDate } from "./time.js";
 import { esc, ik, btn } from "./tg.js";
 import { toAdmin, userRef, eraseAdminTraces } from "./admin.js";
+import { CATS, catName, extraSubs, subName, parseSubs, joinSubs } from "./cats.js";
+import * as trust from "./trust.js";
 
 export const REASONS = ["nosuch", "fraud", "rude", "wrong", "other"];
 export const HIDE_AFTER = 3;   // complaints from different people (30 days) → hidden until the admin decides
@@ -20,12 +22,19 @@ const adminWho = u => u.id > 0 ? userRef(u.name, u.username, u.id) : `${esc(u.na
 const langOf = async (env, uid) => (await db.getUser(env, uid))?.lang || "ru";
 
 // ---------- bookings
-export async function bookedNotify(env, u, v, s, date, min, id, src = "") {
+// table booking: "Столик · 👥 4 гостя" (+ "· стол 2" for the owner)
+export function svcWith(lang, s, guests, table) {
+  if (!guests) return s;
+  const T = tx(lang);
+  return { ...s, name: `${s.name} · ${T.guestsTag(guests)}` + (table ? ` · ${T.tableTag(table)}` : "") };
+}
+export async function bookedNotify(env, u, v, s, date, min, id, src = "", extra = {}) {
   const ol = await langOf(env, v.owner_id);
   await notify(env, v.owner_id, { kind: "booking_new", data: { booking: id, venue: v.id, date, start: min },
-    text: t(ol, "newBooking", v, s, dayLabel(ol, date, localNow(v.tz).date), fmtMin(min), who(u.name, u.username, u.phone, u.id)),
-    kb: ik([[btn(t(ol, "ownerCancelBtn", fmtMin(min)), "OX:" + id)]]) });
-  await toAdmin(env, `📅 <b>Новая запись</b> #${id}${src}\n🏪 ${esc(v.name)} — ${esc(s.name)}\n🕘 ${fmtDate(date)}, ${fmtMin(min)}\n👤 ${adminWho(u)}`, { uid: u.id });
+    text: t(ol, "newBooking", v, svcWith(ol, s, extra.guests, extra.table), dayLabel(ol, date, localNow(v.tz).date), fmtMin(min), who(u.name, u.username, u.phone, u.id)) +
+      (extra.pending ? "\n\n" + trust.tt(ol).pendingOwner(extra.score) : ""),
+    kb: extra.pending ? ik([[btn(trust.tt(ol).confirmBtn, "OK:" + id), btn(trust.tt(ol).declineBtn, "OKN:" + id)]]) : ik([[btn(t(ol, "ownerCancelBtn", fmtMin(min)), "OX:" + id)]]) });
+  await toAdmin(env, `📅 <b>Новая запись</b> #${id}${src}${extra.pending ? " ⏳ надёжность " + extra.score + "%" : ""}\n🏪 ${esc(v.name)} — ${esc(svcWith("ru", s, extra.guests, extra.table).name)}\n🕘 ${fmtDate(date)}, ${fmtMin(min)}\n👤 ${adminWho(u)}`, { uid: u.id });
 }
 // b = db.getBooking row
 export async function clientCancelledNotify(env, b, u) {
@@ -143,6 +152,50 @@ export async function adminRemove(env, vid) {
   await db.updateVenue(env, v.id, { active: 0, deleted: 1, hidden: 1 });
   await notify(env, v.owner_id, { kind: "venue_removed", data: { venue: v.id }, text: t(await langOf(env, v.owner_id), "venueRemovedOwner", v.name) });
   return v;
+}
+
+// ---------- subcategories: an owner suggests one, the admin adds it with a button
+export async function suggestSub(env, u, v, name) {
+  const clean = String(name || "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 40);
+  if (clean.length < 2 || !CATS.includes(v.category)) return { error: "name" };
+  if ((await db.hit(env, `sg:${u.id}`, 86400000)) > 5) return { error: "limit" };
+  const sg = await db.addSuggest(env, v.id, u.id, v.category, clean);
+  await toAdmin(env, `🏷 <b>Новая подкатегория?</b> «${esc(clean)}»\nв категории «${catName("ru", v.category)}» — для ${esc(v.name)} #${v.id}\n👤 ${adminWho(u)}` +
+    "\n\nДобавить — появится в фильтрах. Перевод на узбекский можно поправить потом в базе (subcats).",
+    { uid: u.id, kb: ik([[btn("✅ Добавить", "AS:" + sg.id), btn("✖️ Нет", "ASN:" + sg.id)]]) });
+  return { ok: true };
+}
+export async function adminAddSub(env, sid, yes) {
+  const sg = await db.getSuggest(env, sid);
+  if (!sg || sg.done) return null;
+  await db.doneSuggest(env, sg.id);
+  if (!yes) return sg;
+  const key = "x" + sg.id;
+  await db.addSubcat(env, key, sg.cat, sg.name, sg.name);
+  const v = await db.getVenue(env, sg.venue_id);
+  if (v && v.category === sg.cat) {
+    await db.updateVenue(env, v.id, { subs: joinSubs([...parseSubs(v.subs), key]) });
+    await notify(env, v.owner_id, { kind: "subcat_added", data: { venue: v.id }, text: t(await langOf(env, v.owner_id), "subsAdded", sg.name, v.name) });
+  }
+  return sg;
+}
+// subs from a request: only known keys of the category
+export async function cleanSubs(env, cat, list) {
+  if (!CATS.includes(cat)) return [];
+  const extra = await extraSubs(env);
+  return [...new Set((Array.isArray(list) ? list : parseSubs(list)).map(String))].filter(k => subName("ru", cat, k, extra)).slice(0, 30);
+}
+
+// cron, once a day: venues without a point or a category get a reminder (every 3 days)
+export async function nagOwners(env) {
+  const list = await db.venuesToNag(env, Date.now());
+  for (const v of list) {
+    await db.updateVenue(env, v.id, { nag_at: Date.now() });
+    const ol = await langOf(env, v.owner_id);
+    const text = [v.lat == null && t(ol, "nagLoc", v.name), !v.category && t(ol, "nagCat", v.name)].filter(Boolean).join("\n\n");
+    await notify(env, v.owner_id, { kind: "venue_nag", data: { venue: v.id }, text, kb: ik([[btn(t(ol, "menuVenue"), "P:" + v.id)]]) });
+  }
+  return list.length;
 }
 
 // ---------- map: distance in km

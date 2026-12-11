@@ -64,15 +64,21 @@ out = await msg(OWNER, "Ali", "🏪 Моё заведение"); c = last(out, O
 out = await press(OWNER, "Ali", find(c, /Добавить/)); has(last(out, OWNER), /Шаг 1/);
 out = await msg(OWNER, "Ali", "B"); has(last(out, OWNER), /от 2 до 60/);                 // too short
 out = await msg(OWNER, "Ali", "Barber Ali"); c = last(out, OWNER); has(c, /Шаг 2/);
-out = await press(OWNER, "Ali", find(c, /Барбершоп/)); has(last(out, OWNER), /Шаг 3/);
-out = await msg(OWNER, "Ali", "Ташкент, Чиланзар 9"); has(last(out, OWNER), /Шаг 4/);
+assert.ok(!buttons(c).some(b => /Другое/.test(b.text)), "no 'other' category");
+out = await press(OWNER, "Ali", find(c, /Красота/)); c = last(out, OWNER); has(c, /Шаг 2 из 8.*что вы делаете/s);
+out = await press(OWNER, "Ali", "RBD"); has(last(out, OWNER), /хотя бы один/);             // at least one subcategory
+out = await press(OWNER, "Ali", find(c, /Барбершоп/)); c = last(out, OWNER); find(c, /✅ Барбершоп/);
+out = await press(OWNER, "Ali", "RBD"); has(last(out, OWNER), /Шаг 3/);
+out = await msg(OWNER, "Ali", "Ташкент, Чиланзар 9"); has(last(out, OWNER), /Шаг 4 из 8.*карте/s);
+out = await msg(OWNER, "Ali", "потом"); has(last(out, OWNER), /Без точки/);                // the point is required
+out = await msg(OWNER, "Ali", "", { text: undefined, location: { latitude: 41.2856, longitude: 69.2034 } }); has(last(out, OWNER), /Шаг 5/);
 out = await msg(OWNER, "Ali", "позвоните мне"); has(last(out, OWNER), /Не похоже на номер/);
-out = await msg(OWNER, "Ali", "+998 90 123 45 67"); c = last(out, OWNER); has(c, /Шаг 5/);
+out = await msg(OWNER, "Ali", "+998 90 123 45 67"); c = last(out, OWNER); has(c, /Шаг 6/);
 out = await press(OWNER, "Ali", find(c, /own/)); has(last(out, OWNER), /Напишите часы/);
 out = await msg(OWNER, "Ali", "до вечера"); has(last(out, OWNER), /Не понял/);
-out = await msg(OWNER, "Ali", "9:00-18:00"); c = last(out, OWNER); has(c, /Шаг 6/);
+out = await msg(OWNER, "Ali", "9:00-18:00"); c = last(out, OWNER); has(c, /Шаг 7/);
 out = await press(OWNER, "Ali", "RO:0"); c = last(out, OWNER); assert.ok(buttons(c).some(b => b.text === "🚫 Вс"));
-out = await press(OWNER, "Ali", "RO:ok"); c = last(out, OWNER); has(c, /Шаг 7 из 7/); find(c, /^3$/);
+out = await press(OWNER, "Ali", "RO:ok"); c = last(out, OWNER); has(c, /Шаг 8 из 8/); find(c, /^3$/);
 out = await msg(OWNER, "Ali", "сколько надо"); has(last(out, OWNER), /Напишите число/);
 out = await msg(OWNER, "Ali", "один мастер"); has(last(out, OWNER), /добавьте услугу/);
 out = await msg(OWNER, "Ali", "просто текст"); has(last(out, OWNER), /Не понял/);
@@ -206,7 +212,8 @@ out = await press(OWNER, "Ali", "GE:1"); out = await press(OWNER, "Ali", "EF:1:n
 out = await press(OWNER, "Ali", "EF:1:addr"); out = await msg(OWNER, "Ali", "Ташкент, Юнусабад 4");
 out = await press(OWNER, "Ali", "EF:1:phone"); out = await msg(OWNER, "Ali", "нет"); has(last(out, OWNER), /Не похоже/);
 out = await msg(OWNER, "Ali", "+998 99 000 11 22");
-out = await press(OWNER, "Ali", "EF:1:cat"); out = await press(OWNER, "Ali", "EC:1:beauty"); out = await press(OWNER, "Ali", "EC:1:barber");
+out = await press(OWNER, "Ali", "EF:1:cat"); out = await press(OWNER, "Ali", "EC:1:spa"); has(last(out, OWNER), /Массаж/);
+out = await press(OWNER, "Ali", "EC:1:beauty"); out = await press(OWNER, "Ali", "EB:1:barber"); find(last(out, OWNER), /✅ Барбершоп/);
 out = await msg(B, "Bobur", "юнусабад"); find(last(out, B), /Barber Ali Pro/);   // search follows the new address
 out = await press(B, "Bobur", "V:1"); has(last(out, B), /Юнусабад 4/); has(last(out, B), /000 11 22/);
 noErrors(out);
@@ -240,12 +247,14 @@ await msg(O2, "Dilnoza", "/start"); await press(O2, "Dilnoza", "L:uz");
 out = await msg(O2, "Dilnoza", "🏪 Muassasam"); c = last(out, O2);
 out = await press(O2, "Dilnoza", find(c, /qo'shish/)); has(last(out, O2), /1-qadam/);
 out = await msg(O2, "Dilnoza", "Nail Studio"); c = last(out, O2);
-out = await press(O2, "Dilnoza", find(c, /Manikyur/));
-out = await msg(O2, "Dilnoza", "Toshkent");
-out = await msg(O2, "Dilnoza", "", { text: undefined, contact: { phone_number: "998935556677", user_id: O2 } }); c = last(out, O2); has(c, /5-qadam/);
-out = await press(O2, "Dilnoza", find(c, /10:00–20:00/)); c = last(out, O2); has(c, /6-qadam/);
+out = await press(O2, "Dilnoza", find(c, /Go'zallik/)); c = last(out, O2);
+out = await press(O2, "Dilnoza", find(c, /Manikyur/)); out = await press(O2, "Dilnoza", "RBD");
+out = await msg(O2, "Dilnoza", "Toshkent"); has(last(out, O2), /4-qadam/);
+out = await msg(O2, "Dilnoza", "", { text: undefined, location: { latitude: 41.3, longitude: 69.25 } });
+out = await msg(O2, "Dilnoza", "", { text: undefined, contact: { phone_number: "998935556677", user_id: O2 } }); c = last(out, O2); has(c, /6-qadam/);
+out = await press(O2, "Dilnoza", find(c, /10:00–20:00/)); c = last(out, O2); has(c, /7-qadam/);
 assert.ok(shown(out).some(x => /10:00–20:00 ✅/.test(x.text)), "preset hours saved");
-out = await msg(O2, "Dilnoza", "yakshanba"); c = last(out, O2); has(c, /7-qadam/);        // days off typed in words
+out = await msg(O2, "Dilnoza", "yakshanba"); c = last(out, O2); has(c, /8-qadam/);        // days off typed in words
 out = await msg(O2, "Dilnoza", "bizda 3 ta usta"); has(last(out, O2), /xizmat qo'shing/);   // capacity from words
 out = await press(O2, "Dilnoza", "RD"); has(last(out, O2), /Kamida bitta/);   // can't finish without a service
 out = await msg(O2, "Dilnoza", "Manikyur, 60, 80 ming"); out = await press(O2, "Dilnoza", "RD"); has(last(out, O2), /bir-ikki so'z/);
@@ -253,7 +262,9 @@ out = await press(O2, "Dilnoza", "RSK"); has(last(out, O2), /logotipi yoki rasmi
 out = await msg(O2, "Dilnoza", "", { text: undefined, photo: [{ file_id: "SMALL", width: 90, height: 90 }, { file_id: "LOGO_BIG", width: 800, height: 800 }] });
 c = last(out, O2); has(c, /qo'shildi!/); assert.ok(shown(out).some(x => /Logotip saqlandi/.test(x.text)));
 out = await msg(B, "Bobur", "маникюр"); find(last(out, B), /Nail Studio/);
-out = await press(B, "Bobur", "C:nails"); c = last(out, B); find(c, /Nail Studio/);
+out = await press(B, "Bobur", "cats"); c = last(out, B); assert.ok(buttons(c).every(b => /Красота/.test(b.text)), "only non-empty categories: " + JSON.stringify(buttons(c).map(b => b.text)));
+out = await press(B, "Bobur", "C:beauty"); c = last(out, B); find(c, /Маникюр/); find(c, /Барбершоп/); assert.ok(!buttons(c).some(b => /Брови/.test(b.text)), "empty subcategory hidden");
+out = await press(B, "Bobur", "CS:beauty:nails"); c = last(out, B); find(c, /Nail Studio/); assert.ok(!buttons(c).some(b => /Barber/.test(b.text)));
 out = await press(B, "Bobur", find(c, /Nail Studio/)); const card = out.find(x => x.method === "sendPhoto" && x.chat_id === B);
 assert.ok(card && card.photo === "LOGO_BIG" && /Yakshanba|Вс выходной/.test(card.caption), "venue card is the logo with a caption");
 noErrors(out);
@@ -273,7 +284,7 @@ noErrors(out);
 console.log("✔ second venue, preset hours, category search");
 
 // ---- delete a venue: its future clients are told, it disappears
-out = await press(B, "Bobur", "S:" + (await (async () => { const r = await press(B, "Bobur", "C:nails"); const v = buttons(last(r, B)).find(b => /Nail Studio/.test(b.text)).callback_data; const r2 = await press(B, "Bobur", v); return buttons(last(r2, B)).find(b => /^S:/.test(b.callback_data)).callback_data.slice(2); })()));
+out = await press(B, "Bobur", "S:" + (await (async () => { const r = await press(B, "Bobur", "CS:beauty:nails"); const v = buttons(last(r, B)).find(b => /Nail Studio/.test(b.text)).callback_data; const r2 = await press(B, "Bobur", v); return buttons(last(r2, B)).find(b => /^S:/.test(b.callback_data)).callback_data.slice(2); })()));
 c = last(out, B); const nd = buttons(c).find(b => /^D:/.test(b.callback_data) && !/Сегодня/.test(b.text)).callback_data;
 out = await press(B, "Bobur", nd); c = last(out, B); out = await press(B, "Bobur", buttons(c).find(b => /^T:/.test(b.callback_data)).callback_data.replace(/^T/, "B"));
 has(last(out, B), /Вы записаны/);
@@ -281,7 +292,7 @@ const v2 = /v(\d+)/.exec(shown(await msg(O2, "Dilnoza", "🏪 Muassasam")).map(x
 out = await press(O2, "Dilnoza", "GD:" + v2); has(last(out, O2), /o'chirilsinmi/); has(last(out, O2), /\(1\)/);
 out = await press(O2, "Dilnoza", "GDY:" + v2); has(last(out, O2), /o'chirildi/);
 assert.ok(shown(out).some(x => x.chat_id === B && /отменили вашу запись/.test(x.text)), "client notified");
-out = await press(B, "Bobur", "C:nails"); has(last(out, B), /пока нет мест/);
+out = await press(B, "Bobur", "CS:beauty:nails"); has(last(out, B), /пока нет мест/);
 out = await msg(O2, "Dilnoza", "🏪 Muassasam"); has(last(out, O2), /hali muassasa yo'q/);
 noErrors(out);
 console.log("✔ delete venue");

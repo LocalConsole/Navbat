@@ -3,8 +3,9 @@
 import * as SecureStore from "expo-secure-store";
 import * as Application from "expo-application";
 
-export const BASES = ["https://navbat-relay.onrender.com", "https://navbat-bot.navbat-bot.workers.dev"];
-export const VERSION = Application.nativeApplicationVersion || "1.0.0";
+// EXPO_PUBLIC_API (test builds only) points the app at a local `wrangler dev`
+export const BASES = process.env.EXPO_PUBLIC_API ? [process.env.EXPO_PUBLIC_API] : ["https://navbat-relay.onrender.com", "https://navbat-bot.navbat-bot.workers.dev"];
+export const VERSION = Application.nativeApplicationVersion || "1.0.4";
 let base = null, token = null;
 
 export async function loadToken() { token = await SecureStore.getItemAsync("token"); return token; }
@@ -46,7 +47,7 @@ export async function api(path, opts = {}) {
   try { res = await raw(b, path, opts, opts.timeout || 20000); }
   catch { base = null; throw new ApiError("net", 0); }   // try the other address next time
   if (res.r.status >= 500 && res.d.error === "relay") { base = null; throw new ApiError("net", 0); }
-  if (!res.d.ok) throw new ApiError(res.d.error || "err", res.r.status);
+  if (!res.d.ok) { const e = new ApiError(res.d.error || "err", res.r.status); e.data = res.d; throw e; }
   return res.d;
 }
 export const isNet = e => e && e.code === "net";

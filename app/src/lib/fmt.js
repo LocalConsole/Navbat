@@ -17,4 +17,4 @@ export function km(a, b) {
 export const normPhone = s => { const d = String(s || "").replace(/\D/g, ""); return d.length === 9 ? "+998" + d : d.length === 12 && d.startsWith("998") ? "+" + d : d.length >= 10 && d.length <= 15 ? "+" + d : null; };
 // a public venue (from sync) → the row shape the slot maths expects
 export const asRow = v => ({ schedule: JSON.stringify(v.week), break_start: v.breakStart, break_end: v.breakEnd, step: v.step, capacity: v.capacity,
-  slots: (v.slots || []).join(","), closed: (v.closed || []).join(","), lead: v.lead, horizon: v.horizon, tz: v.tz ?? 300, active: 1 });
+  slots: (v.slots || []).join(","), closed: (v.closed || []).join(","), lead: v.lead, horizon: v.horizon, tz: v.tz ?? 300, active: 1, tables: v.tables || [] });

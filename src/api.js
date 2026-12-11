@@ -4,13 +4,24 @@
 import { checkInitData } from "./auth.js";
 import * as db from "./db.js";
 import { t, tx, CATS, CAT_ICON } from "./texts.js";
-import { localNow, addDays, weekday, isDate, openDays, freeSlots, fmtMin, fmtDate, week, closedDates, customSlots, dayHours } from "./time.js";
+import { localNow, addDays, weekday, isDate, openDays, freeSlots, fmtMin, fmtDate, week, closedDates, customSlots, dayHours, tablesOf, maxGuests } from "./time.js";
 import { normPhone } from "./ai.js";
 import { send, ik, btn, link, esc, tg, tgFile, botUsername } from "./tg.js";
 import { toAdmin, userRef } from "./admin.js";
 import { log } from "./log.js";
 import * as core from "./core.js";
 import { appPublic, appSession } from "./appauth.js";
+import { catTree, fullTree, extraSubs, parseSubs, isCat } from "./cats.js";
+import * as trust from "./trust.js";
+import { revGeo } from "./geo.js";
+
+// the filter tree (only non-empty) + every category for owners
+async function cats(env) {
+  const extra = await extraSubs(env);
+  return { tree: catTree(await db.openCats(env), extra), all: fullTree(extra) };
+}
+// a point is required for a new venue
+const point = b => core.validPoint(b?.lat, b?.lng) ? { lat: +(+b.lat).toFixed(6), lng: +(+b.lng).toFixed(6) } : null;
 
 const json = (d, status = 200) => new Response(JSON.stringify(d), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
 const fail = (status, error) => json({ ok: false, error }, status);
@@ -39,11 +50,11 @@ async function auth(req, env) {
 export function publicVenue(v, svcs, origin, env) {
   const w = week(v);
   return {
-    id: v.id, name: v.name, category: v.category, city: v.city, address: v.address, phone: v.phone, description: v.description,
+    id: v.id, name: v.name, category: v.category, subs: parseSubs(v.subs), city: v.city, address: v.address, phone: v.phone, description: v.description,
     logo: v.photo ? `${base(env, origin)}/logo/${v.id}?${v.photo.slice(-8)}` : null, active: !!v.active && !v.hidden && !v.deleted,
     onCheck: !!v.hidden, week: w, breakStart: v.break_start, breakEnd: v.break_end,
     lat: v.lat ?? null, lng: v.lng ?? null, rating: v.rating_n ? Math.round(v.rating_sum / v.rating_n * 10) / 10 : null, ratingN: v.rating_n || 0,
-    step: v.step || 30, lead: v.lead ?? 15, horizon: v.horizon || 14, slots: customSlots(v), closed: closedDates(v), tz: v.tz, capacity: v.capacity || 1,
+    step: v.step || 30, lead: v.lead ?? 15, horizon: v.horizon || 14, slots: customSlots(v), closed: closedDates(v), tz: v.tz, capacity: v.capacity || 1, tables: tablesOf(v),
     services: svcs.map(s => ({ id: s.id, name: s.name, duration: s.duration, price: s.price })),
   };
 }
@@ -51,7 +62,7 @@ export function publicVenue(v, svcs, origin, env) {
 function ownerVenue(v, svcs, origin, env) {
   return {
     ...publicVenue(v, svcs, origin, env), step: v.step || 30, capacity: v.capacity || 1, lead: v.lead ?? 15, horizon: v.horizon || 14,
-    slots: customSlots(v), closed: closedDates(v).filter(d => d >= localNow(v.tz).date), tz: v.tz,
+    slots: customSlots(v), closed: closedDates(v).filter(d => d >= localNow(v.tz).date), tz: v.tz, checkin: !!v.checkin, needPoint: v.lat == null, needCat: !v.category,
   };
 }
 
@@ -67,20 +78,54 @@ function cleanWeek(w) {
   }
   return Object.values(out).some(Boolean) ? out : null;
 }
+// seats per table: [2, 2, 4, 6]; [] = no table booking. null = not understood
+export function cleanTables(t) {
+  if (t == null || (Array.isArray(t) && !t.length)) return [];
+  if (!Array.isArray(t) || t.length > 100) return null;
+  const out = t.map(x => int(x, 1, 50));
+  return out.some(x => x == null) ? null : out;
+}
+// a new cafe gets a usual hall: 2 tables for 2, 2 for 4, one for 6; the booking holds a table 2 hours
+export const FOOD_TABLES = [2, 2, 4, 4, 6];
+// guests from a request: 1..50 (2 when the old Mini App does not send it); more than the biggest table → no free slots
+const guestsOf = (v, g) => int(g, 1, 50) || 2;
 function cleanService(s) {
   const name = str(s?.name, 60), duration = int(s?.duration, 5, 600), price = int(s?.price || 0, 0, 1e9);
   return name.length >= 2 && duration != null && price != null ? { name, duration, price } : null;
 }
 
 // ---------- notifications (same texts as the chat bot)
-async function notifyBooked(env, u, v, s, date, min, id, src) {
+async function notifyBooked(env, u, v, s, date, min, id, src, extra = {}) {
   const day = dayLabel(u.lang, date, localNow(v.tz).date);
-  if (u.id > 0 && src === "mini") await send(env, u.id, t(u.lang, "booked", v, s, day, fmtMin(min)));   // the app shows its own ticket
-  await core.bookedNotify(env, u, v, s, date, min, id, src === "mini" ? " (Mini App)" : " (📱 приложение)");
+  if (u.id > 0 && src === "mini") await send(env, u.id, t(u.lang, "booked", v, core.svcWith(u.lang, s, extra.guests), day, fmtMin(min)));   // the app shows its own ticket
+  await core.bookedNotify(env, u, v, s, date, min, id, src === "mini" ? " (Mini App)" : " (📱 приложение)", extra);
 }
-const mapBooking = (b, reviewed) => ({ id: b.id, venueId: b.venue_id, venue: b.venue, address: b.address, service: b.service, date: b.date, start: b.start_min, end: b.end_min,
+const mapBooking = (b, reviewed) => ({ id: b.id, waitConfirm: b.status === "active" && b.confirm === 0, venueId: b.venue_id, venue: b.venue, address: b.address, service: b.service, date: b.date, start: b.start_min, end: b.end_min,
+  guests: b.guests || null, table: b.table_no || null,
   startsAt: b.starts_at, status: b.status, canCancel: b.status === "active" && b.starts_at > Date.now(),
   canReview: b.status === "active" && core.visitEnded(b) && !reviewed?.has(b.id) && b.starts_at > Date.now() - 30 * 86400000, reviewed: !!reviewed?.has(b.id), updated: b.updated || 0 });
+
+// what an owner sees about a booking (day list and the app's sync)
+const MARK_MS = trust.MARK_HOURS * 3600000;
+function ownerBooking(b, marks = {}) {
+  const now = Date.now(), end = b.starts_at + (b.end_min - b.start_min) * 60000;
+  return { id: b.id, date: b.date, start: b.start_min, end: b.end_min, service: b.service, guests: b.guests || null, table: b.table_no || null,
+    name: b.client_name, phone: b.client_phone, app: b.user_id < 0, status: b.status, startsAt: b.starts_at, updated: b.updated || 0,
+    waitConfirm: b.status === "active" && b.confirm === 0, came: !!b.came, mark: marks[b.id] || null,
+    canCancel: b.status === "active" && b.starts_at > now,
+    canMark: ["active", "noshow"].includes(b.status) && b.starts_at <= now && now <= end + MARK_MS && !marks[b.id],
+    canNoShow: b.status === "active" && b.starts_at <= now && now <= end + MARK_MS && !marks[b.id] };
+}
+async function ownerMarksOf(env, ids) {
+  if (!ids.length) return {};
+  const out = {};
+  for (let i = 0; i < ids.length; i += 90) {
+    const part = ids.slice(i, i + 90);
+    const rows = (await env.DB.prepare(`SELECT booking_id, kind, text FROM client_marks WHERE removed = 0 AND kind IN ('noshow','late','conflict','good') AND booking_id IN (${part.map(() => "?").join(",")})`).bind(...part).all()).results || [];
+    for (const r of rows) out[r.booking_id] = { kind: r.kind, text: r.text };
+  }
+  return out;
+}
 
 export async function handleApi(req, env, ctx, depth = 0) {
   const url = new URL(req.url);
@@ -103,9 +148,12 @@ export async function handleApi(req, env, ctx, depth = 0) {
   }
 
   // ---------- common
+  if (p === "/geo" && M === "GET") return json({ ok: true, ...(await revGeo(url.searchParams.get("lat"), url.searchParams.get("lng"), url.searchParams.get("lang") || u.lang, ctx)) });
   if (p === "/me" && M === "GET") {
     const T = tx(u.lang);
-    return json({ ok: true, user: { id: u.id, name: u.name, phone: u.phone, lang: u.lang || "ru", telegram: u.id > 0, username: u.username || null, consent: u.consent || null }, cats: CATS, catIcons: CAT_ICON,
+    const c = await cats(env);
+    return json({ ok: true, user: { id: u.id, name: u.name, phone: u.phone, lang: u.lang || "ru", telegram: u.id > 0, username: u.username || null, consent: u.consent || null },
+      tree: c.tree, allCats: c.all, trust: await trust.myTrust(env, u.id), cats: CATS, catIcons: CAT_ICON,
       catNames: { ru: tx("ru").cat, uz: tx("uz").cat }, wd: { ru: tx("ru").wd, uz: tx("uz").wd }, owner: (await db.ownerVenues(env, u.id)).length, today: localNow(tzOf(env)).date, bot: await botUsername(env), base: base(env, url.origin), off: T.off });
   }
   if (p === "/lang" && M === "POST") {
@@ -117,12 +165,13 @@ export async function handleApi(req, env, ctx, depth = 0) {
   // ---------- client: find
   if (p === "/venues" && M === "GET") {
     const cat = CATS.includes(url.searchParams.get("cat")) ? url.searchParams.get("cat") : null;
+    const sub = cat ? str(url.searchParams.get("sub"), 30) || null : null;
     const q = str(url.searchParams.get("q"), 60);
     const near = (url.searchParams.get("near") || "").split(",");
     const list = near.length === 2 && core.validPoint(near[0], near[1]) ? await core.nearVenues(env, near[0], near[1], 30)
-      : q ? await db.searchVenues(env, q.split(/\s+/), cat, 30) : cat ? await db.venuesByCat(env, cat, 40) : await db.openVenues(env, 40);
+      : q ? await db.searchVenues(env, q.split(/\s+/), cat, 30, sub) : cat ? await db.venuesByCat(env, cat, 40, sub) : await db.openVenues(env, 40);
     const counts = await db.venueSvcCounts(env, list.map(v => v.id));
-    return json({ ok: true, venues: list.map(v => ({ id: v.id, name: v.name, category: v.category, city: v.city, address: v.address,
+    return json({ ok: true, venues: list.map(v => ({ id: v.id, name: v.name, category: v.category, subs: parseSubs(v.subs), city: v.city, address: v.address,
       logo: v.photo ? `${base(env, url.origin)}/logo/${v.id}?${v.photo.slice(-8)}` : null, services: counts[v.id]?.n || 0, from: counts[v.id]?.p || 0,
       rating: v.rating_n ? Math.round(v.rating_sum / v.rating_n * 10) / 10 : null, ratingN: v.rating_n || 0, lat: v.lat ?? null, lng: v.lng ?? null, km: v.km ?? null })) });
   }
@@ -138,8 +187,9 @@ export async function handleApi(req, env, ctx, depth = 0) {
     const v = s && s.active ? await db.getVenue(env, s.venue_id) : null;
     const date = url.searchParams.get("date");
     if (!v || !v.active || v.hidden || !isDate(date)) return fail(404, "service");
-    const slots = openDays(v).includes(date) ? freeSlots(v, s.duration, date, await db.dayBookings(env, v.id, date)) : [];
-    return json({ ok: true, slots });
+    const guests = guestsOf(v, url.searchParams.get("guests"));
+    const slots = openDays(v).includes(date) ? freeSlots(v, s.duration, date, await db.dayBookings(env, v.id, date), Date.now(), v.lead ?? 15, guests) : [];
+    return json({ ok: true, slots, guests });
   }
   if (p === "/book" && M === "POST") {
     const s = await db.getService(env, int(body?.service, 1, 1e12));
@@ -155,23 +205,35 @@ export async function handleApi(req, env, ctx, depth = 0) {
     if (phone && phone !== u.phone) await db.setPhone(env, u.id, phone);
     if (u.id < 0 && name !== u.name) await db.setName(env, u.id, name);
     name = name || u.name;
-    const slots = openDays(v).includes(date) ? freeSlots(v, s.duration, date, await db.dayBookings(env, v.id, date)) : [];
-    const r = slots.includes(start) ? await db.book(env, { venue: v, service: s, uid: u.id, date, start, name, phone }) : "taken";
+    let confirm = 1, score = 100;
+    if (v.owner_id !== u.id) {
+      const can = await trust.canBook(env, u.id);
+      if (!can.ok) return json({ ok: false, error: can.error, until: can.until || null, score: can.score, message: trust.refuseText(u.lang, can) }, 403);
+      confirm = can.confirm; score = can.score;
+    }
+    const guests = tablesOf(v).length ? guestsOf(v, body.guests) : null;
+    const slots = openDays(v).includes(date) ? freeSlots(v, s.duration, date, await db.dayBookings(env, v.id, date), Date.now(), v.lead ?? 15, guests || 1) : [];
+    const r = slots.includes(start) ? await db.book(env, { venue: v, service: s, uid: u.id, date, start, name, phone, guests, confirm }) : "taken";
     if (typeof r === "string") return fail(409, r);
-    bg(notifyBooked(env, { ...u, name, phone }, v, s, date, start, r, src));
     const nb = await db.getBooking(env, r);
-    return json({ ok: true, id: r, booking: mapBooking(nb) });
+    bg(notifyBooked(env, { ...u, name, phone }, v, s, date, start, r, src, { guests, table: nb?.table_no, pending: !confirm, score }));
+    return json({ ok: true, id: r, booking: mapBooking(nb), waitConfirm: !confirm, notice: confirm ? null : trust.tt(u.lang).needConfirm(score) });
   }
   if (p === "/my" && M === "GET") {
     const up = await db.userBookings(env, u.id), hist = await db.userHistory(env, u.id);
     const rev = await db.userReviewedIds(env, u.id, hist.map(b => b.id));
-    return json({ ok: true, upcoming: up.map(b => mapBooking(b, rev)), history: hist.map(b => mapBooking(b, rev)) });
+    return json({ ok: true, upcoming: up.map(b => mapBooking(b, rev)), history: hist.map(b => mapBooking(b, rev)), trust: await trust.myTrust(env, u.id) });
+  }
+  if (p === "/me/trust" && M === "GET") return json({ ok: true, trust: await trust.myTrust(env, u.id) });
+  if ((m = p.match(/^\/me\/marks\/(\d+)\/dispute$/)) && M === "POST") {
+    const r = await trust.dispute(env, u, +m[1], body?.text);
+    return r.error ? fail(r.error === "exists" ? 409 : 404, r.error) : json({ ok: true });
   }
   if ((m = p.match(/^\/my\/(\d+)\/cancel$/)) && M === "POST") {
     const b = await db.getBooking(env, +m[1]);
     if (!b || b.user_id !== u.id) return fail(404, "booking");
     if (b.status !== "active" || b.starts_at <= Date.now()) return fail(409, "past");
-    if (await db.cancelBooking(env, b.id, "cancelled_client")) bg(core.clientCancelledNotify(env, b, u));
+    if (await db.cancelBooking(env, b.id, "cancelled_client")) bg(core.clientCancelledNotify(env, b, u).then(() => trust.onClientCancel(env, b)));
     return json({ ok: true });
   }
 
@@ -207,17 +269,25 @@ export async function handleApi(req, env, ctx, depth = 0) {
     const name = str(body?.name, 60);
     if (name.length < 2) return fail(400, "name");
     const w = cleanWeek(body.week) || cleanWeek({ 1: [540, 1080], 2: [540, 1080], 3: [540, 1080], 4: [540, 1080], 5: [540, 1080], 6: [540, 1080], 0: null });
+    if (!isCat(body.category)) return fail(400, "category");
+    const category = body.category;
+    const subs = await core.cleanSubs(env, category, body.subs);
+    const pt = point(body);
+    if (!pt) return fail(400, "point");   // 1.0.2: a new venue needs a point on the map
+    const tables = cleanTables(body.tables) ?? [];
     const svcs = (Array.isArray(body.services) ? body.services : []).map(cleanService).filter(Boolean).slice(0, 30);
+    // a cafe needs no "services" from the owner: one "table" booking of 2 hours
+    if (!svcs.length && category === "food") svcs.push({ name: tx(u.lang).tableSvc, duration: 120, price: 0 });
     if (!svcs.length) return fail(400, "services");
     const phone = body.phone ? normPhone(body.phone) : null;
     if (u.id < 0 && !phone) return fail(400, "phone");   // app owners: clients must be able to call
-    const pt = core.validPoint(body.lat, body.lng) ? { lat: +(+body.lat).toFixed(6), lng: +(+body.lng).toFixed(6) } : {};
-    const v = await db.createVenue(env, u.id, { name, category: CATS.includes(body.category) ? body.category : "other", city: str(body.city, 40) || null,
+    const v = await db.createVenue(env, u.id, { name, category, subs, tables: tables.length ? tables : category === "food" ? FOOD_TABLES : [], city: str(body.city, 40) || null,
       address: str(body.address, 110) || null, phone, open_min: 540, close_min: 1080, days_off: "", capacity: int(body.capacity, 1, 50) || 1,
       description: str(body.description, 300) || null, ...pt }, tzOf(env));
     await db.updateVenue(env, v.id, { schedule: JSON.stringify(w) });
     for (const s of svcs) await db.addService(env, v.id, s);
     const l = await venueLink(env, v);
+    if (str(body.ownSub, 40).length >= 2) bg(core.suggestSub(env, u, v, body.ownSub));
     bg(toAdmin(env, `🏪 <b>Новое заведение</b> #${v.id} (${src === "app" ? "📱 приложение" : "Mini App"})\n${CAT_ICON[v.category] || "✨"} ${esc(v.name)}` + (v.city ? ` · ${esc(v.city)}` : "") +
       (v.phone ? `\n📞 ${esc(v.phone)}` : "") + `\n✂️ Услуг: ${svcs.length}\n👤 ${u.id > 0 ? userRef(u.name, u.username, u.id) : esc(u.name) + " 📱"}\n🔗 ${l}`, { uid: u.id }));
     return json({ ok: true, id: v.id, link: l });
@@ -239,16 +309,18 @@ export async function handleApi(req, env, ctx, depth = 0) {
       const date = url.searchParams.get("date");
       if (!isDate(date)) return fail(400, "date");
       const list = await db.venueDay(env, v.id, date);
-      const users = {};
-      for (const b of list) if (!users[b.user_id]) users[b.user_id] = await db.getUser(env, b.user_id);
-      return json({ ok: true, date, open: !!dayHours(v, date), bookings: list.map(b => ({ id: b.id, start: b.start_min, end: b.end_min, service: b.service,
-        name: b.client_name, phone: b.client_phone, username: users[b.user_id]?.username || null, userId: b.user_id, app: b.user_id < 0,
-        canCancel: b.starts_at > Date.now(), canNoShow: b.starts_at <= Date.now() && b.starts_at > Date.now() - 2 * 86400000 })) });
+      const users = {}, cards = {};
+      for (const b of list) if (!users[b.user_id]) { users[b.user_id] = await db.getUser(env, b.user_id); cards[b.user_id] = await trust.clientCard(env, b.user_id); }
+      const marks = await ownerMarksOf(env, list.map(b => b.id));
+      return json({ ok: true, date, open: !!dayHours(v, date), checkin: !!v.checkin, bookings: list.map(b => ({ ...ownerBooking(b, marks), username: users[b.user_id]?.username || null, userId: b.user_id,
+        client: cards[b.user_id] })) });
     }
     if (sub === "" && M === "PUT") {
       const f = {}, b = body || {};
       if ("name" in b) { const x = str(b.name, 60); if (x.length < 2) return fail(400, "name"); f.name = x; }
-      if ("category" in b) { if (!CATS.includes(b.category)) return fail(400, "category"); f.category = b.category; }
+      if ("category" in b) { if (!isCat(b.category)) return fail(400, "category"); f.category = b.category; if (b.category !== v.category && !("subs" in b)) f.subs = null; }
+      if ("subs" in b) { const ss = await core.cleanSubs(env, f.category || v.category, b.subs); f.subs = ss.length ? ss.join(",") : null; }
+      if ("checkin" in b) f.checkin = b.checkin ? 1 : 0;
       if ("city" in b) f.city = str(b.city, 40) || null;
       if ("address" in b) f.address = str(b.address, 110) || null;
       if ("phone" in b) { if (b.phone && !normPhone(b.phone)) return fail(400, "phone"); f.phone = b.phone ? normPhone(b.phone) : null; }
@@ -265,9 +337,10 @@ export async function handleApi(req, env, ctx, depth = 0) {
       if ("slots" in b) { const s = (Array.isArray(b.slots) ? b.slots : []).map(x => int(x, 0, 1439)); if (s.some(x => x == null) || s.length > 48) return fail(400, "slots"); f.slots = [...new Set(s)].sort((a, c) => a - c).join(","); }
       if ("closed" in b) { const c = (Array.isArray(b.closed) ? b.closed : []).filter(d => isDate(d) && d >= today); f.closed = [...new Set(c)].sort().slice(0, 120).join(","); }
       if ("active" in b) f.active = b.active ? 1 : 0;
+      if ("tables" in b) { const tb = cleanTables(b.tables); if (tb == null) return fail(400, "tables"); f.tables = tb.length ? JSON.stringify(tb) : null; }
       if ("lat" in b || "lng" in b) {
-        if (b.lat == null && b.lng == null) { f.lat = null; f.lng = null; }
-        else { if (!core.validPoint(b.lat, b.lng)) return fail(400, "point"); f.lat = +(+b.lat).toFixed(6); f.lng = +(+b.lng).toFixed(6); }
+        if (!core.validPoint(b.lat, b.lng)) return fail(400, "point");   // the point can be moved, not removed
+        f.lat = +(+b.lat).toFixed(6); f.lng = +(+b.lng).toFixed(6);
       }
       await db.updateVenue(env, v.id, f);
       const nv = await db.getVenue(env, v.id);
@@ -311,6 +384,10 @@ export async function handleApi(req, env, ctx, depth = 0) {
       await db.updateVenue(env, v.id, { photo: fid });
       return json({ ok: true, logo: `${base(env, url.origin)}/logo/${v.id}?${fid.slice(-8)}` });
     }
+    if (sub === "/suggest" && M === "POST") {
+      const r = await core.suggestSub(env, u, v, body?.name);
+      return r.error ? fail(r.error === "limit" ? 429 : 400, r.error) : json({ ok: true });
+    }
     if (sub === "/logo" && M === "DELETE") { await db.updateVenue(env, v.id, { photo: null }); return json({ ok: true }); }
   }
 
@@ -321,12 +398,23 @@ export async function handleApi(req, env, ctx, depth = 0) {
     if (await db.cancelBooking(env, b.id, "cancelled_venue")) bg(core.venueCancelledNotify(env, b));
     return json({ ok: true });
   }
-  if ((m = p.match(/^\/owner\/booking\/(\d+)\/noshow$/)) && M === "POST") {
+  // a visit: came / noshow / late / conflict / good (+ text only venues see)
+  if ((m = p.match(/^\/owner\/booking\/(\d+)\/(noshow|mark)$/)) && M === "POST") {
     const b = await db.getBooking(env, +m[1]);
     if (!b || b.owner_id !== u.id) return fail(404, "booking");
-    if (b.starts_at > Date.now()) return fail(409, "future");
-    await db.setNoShow(env, b.id);
+    const r = await trust.ownerMark(env, u, b, m[2] === "noshow" ? "noshow" : body?.kind, body?.text);
+    if (r.error) return fail(r.error === "booking" ? 404 : r.error === "kind" ? 400 : 409, r.error);
     return json({ ok: true });
+  }
+  if ((m = p.match(/^\/owner\/booking\/(\d+)\/confirm$/)) && M === "POST") {
+    const b = await db.getBooking(env, +m[1]);
+    const r = await trust.confirmBooking(env, u, b, body?.yes !== false, (l, x) => dayLabel(l, x.date, localNow(x.tz).date));
+    return r.error ? fail(404, r.error) : json({ ok: true });
+  }
+  if ((m = p.match(/^\/owner\/booking\/(\d+)\/client$/)) && M === "GET") {
+    const b = await db.getBooking(env, +m[1]);
+    if (!b || b.owner_id !== u.id) return fail(404, "booking");
+    return json({ ok: true, client: await trust.clientCard(env, b.user_id) });
   }
   if ((m = p.match(/^\/owner\/reviews\/(\d+)\/reply$/)) && M === "POST") {
     const r = await core.replyReview(env, u, +m[1], body?.text);
@@ -338,7 +426,7 @@ export async function handleApi(req, env, ctx, depth = 0) {
 }
 
 // ================= Android app routes (/api/app/*) =================
-const OPS = /^\/(book|my\/\d+\/cancel|reviews|reviews\/\d+\/report|venues\/\d+\/complaint|owner\/.+)$/;
+const OPS = /^\/(book|my\/\d+\/cancel|me\/marks\/\d+\/dispute|reviews|reviews\/\d+\/report|venues\/\d+\/complaint|owner\/.+)$/;
 
 async function appRoutes(req, env, ctx, u, p, M, body, url, depth) {
   const origin = url.origin;
@@ -399,15 +487,18 @@ async function appRoutes(req, env, ctx, u, p, M, body, url, depth) {
     });
     const mine = await db.userBookingsSince(env, u.id, q);
     const rev = await db.userReviewedIds(env, u.id, mine.map(b => b.id));
-    const owner = [];
+    const owner = [], cards = {};
     for (const v of await db.ownerVenues(env, u.id)) {
       const vs = await db.services(env, v.id);
+      const bs = await db.ownerBookingsSince(env, v.id, q, addDays(localNow(v.tz).date, -1));
+      const marks = await ownerMarksOf(env, bs.map(b => b.id));
+      for (const b of bs) if (!(b.user_id in cards)) cards[b.user_id] = await trust.clientCard(env, b.user_id);
       owner.push({ venue: { ...ownerVenue(v, vs, origin, env), deleted: !!v.deleted },
-        bookings: (await db.ownerBookingsSince(env, v.id, q, addDays(localNow(v.tz).date, -1))).map(b => ({ id: b.id, date: b.date, start: b.start_min, end: b.end_min,
-          service: b.service, name: b.client_name, phone: b.client_phone, status: b.status, app: b.user_id < 0, startsAt: b.starts_at, updated: b.updated || 0 })) });
+        bookings: bs.map(b => ({ ...ownerBooking(b, marks), client: cards[b.user_id] })) });
     }
     const inbox = (await db.inboxSince(env, u.id, since)).map(x => ({ ...x, data: x.data ? JSON.parse(x.data) : {} }));
-    return json({ ok: true, now, full: !since, catalog, my: mine.map(b => mapBooking(b, rev)), owner, inbox,
+    const c = await cats(env);
+    return json({ ok: true, now, full: !since, catalog, my: mine.map(b => mapBooking(b, rev)), owner, inbox, tree: c.tree, allCats: c.all, trust: await trust.myTrust(env, u.id),
       user: { id: u.id, name: u.name, phone: u.phone, lang: u.lang, telegram: u.id > 0, consent: u.consent || null } });
   }
 

@@ -3,8 +3,17 @@
 import { send, show, ik, btn, chunk, esc } from "./tg.js";
 import { t, tx, CATS, CAT_ICON, leadLabel } from "./texts.js";
 import * as db from "./db.js";
-import { cancelVenueFuture } from "./core.js";
-import { week, scheduleText, customSlots, closedDates, parseHours, parseTimes, parseDates, fmtMin, fmtDate, localNow } from "./time.js";
+import { cancelVenueFuture, suggestSub } from "./core.js";
+import { subsOf, extraSubs, parseSubs, joinSubs, catName } from "./cats.js";
+
+// subcategory checkboxes of a venue (settings)
+async function subsScreen(env, u, msgId, v, note = "") {
+  const chosen = parseSubs(v.subs), L = u.lang;
+  const rows = chunk(subsOf(v.category, await extraSubs(env)).map(x => btn((chosen.includes(x.k) ? "✅ " : "") + (L === "uz" ? x.uz : x.ru), `EB:${v.id}:${x.k}`)), 2);
+  rows.push([btn(t(L, "subsOwn"), "EBO:" + v.id), btn(t(L, "subsDone"), "G:" + v.id)]);
+  return show(env, u.id, msgId, (note ? note + "\n\n" : "") + t(L, "regSubs", `${CAT_ICON[v.category] || ""} ${catName(L, v.category)}`, chosen.length).replace(/^<b>[^<]*<\/b> /, ""), ik(rows));
+}
+import { week, scheduleText, customSlots, closedDates, parseHours, parseTimes, parseDates, fmtMin, fmtDate, localNow, tablesOf } from "./time.js";
 
 const HOURS = [[540, 1080], [600, 1200], [540, 1260], [600, 1320], [480, 1320], [0, 1440]];
 const STEPS = [15, 20, 30, 45, 60];
@@ -34,7 +43,8 @@ export async function settingsScreen(env, u, msgId, vid, note = "") {
     [btn(T.sStep, "GS:" + v.id), btn(T.sOwn, "GT:" + v.id)],
     [btn(T.sCap, "GC:" + v.id), btn(T.sRules, "GL:" + v.id)],
     [btn(T.sClosed, "GX:" + v.id), btn(T.sInfo, "GE:" + v.id)],
-    [btn(T.sLook, "GI:" + v.id)],
+    [btn(T.sLook, "GI:" + v.id), btn(T.sTables, "GTB:" + v.id)],
+    [btn(v.checkin ? t(u.lang, "checkinOn") : t(u.lang, "checkinOff") + " ✓", "GK:" + v.id)],
     [btn(T.sDelete, "GD:" + v.id)],
     [btn(t(u.lang, "back"), "P:" + v.id)],
   ]));
@@ -63,6 +73,11 @@ export async function settingsText(env, u, st, text) {
   if (!v) { await db.setState(env, u.id, null); return false; }
   const done = async note => { await db.setState(env, u.id, null); await settingsScreen(env, u, null, v.id, note || t(u.lang, "saved")); return true; };
   switch (st.s) {
+    case "set_subown": {
+      if (!text || text.length < 2 || text.length > 40) return true;
+      const r = await suggestSub(env, u, v, text);
+      return done(r.ok ? t(u.lang, "subsOwnSent", text) : t(u.lang, "badText"));
+    }
     case "set_day": {
       const h = parseHours(text);
       if (!h) { await send(env, u.id, t(u.lang, "badHours")); return true; }
@@ -91,6 +106,13 @@ export async function settingsText(env, u, st, text) {
       const n = await db.countOnDates(env, v.id, dates);
       return done(t(u.lang, "saved") + (n ? "\n" + t(u.lang, "closedHas", n) : ""));
     }
+    case "set_tables": {
+      const parts = text.trim().split(/[\s,;]+/).filter(Boolean).map(Number);
+      if (parts.length === 1 && parts[0] === 0) { await db.updateVenue(env, v.id, { tables: null }); return done(); }
+      if (!parts.length || parts.length > 100 || parts.some(n => !Number.isInteger(n) || n < 1 || n > 50)) { await send(env, u.id, t(u.lang, "badTables")); return true; }
+      await db.updateVenue(env, v.id, { tables: JSON.stringify(parts) });
+      return done();
+    }
     case "set_desc": {
       if (!text.trim()) { await send(env, u.id, t(u.lang, "regDesc")); return true; }
       await db.updateVenue(env, v.id, { description: text.trim().slice(0, 300) });
@@ -118,7 +140,7 @@ export async function settingsText(env, u, st, text) {
 // buttons. Returns true if handled.
 export async function settingsCallback(env, u, msgId, cmd, a, b, c) {
   const KNOWN = ["G", "GW", "WD", "WH", "GS", "ST", "GT", "TS", "TC", "GB", "BR", "GL", "LD", "HZ", "GX", "XO", "XA", "GE", "EF", "EC", "GC", "GCN", "GD", "GDY",
-    "GI", "GIL", "GIX", "GID", "GIDX"];
+    "GI", "GIL", "GIX", "GID", "GIDX", "GTB", "EB", "EBO", "GK"];
   if (!KNOWN.includes(cmd)) return false;
   const v = await owned(env, u, a);
   if (!v) { await show(env, u.id, msgId, t(u.lang, "notOwner"), null); return true; }
@@ -218,9 +240,11 @@ export async function settingsCallback(env, u, msgId, cmd, a, b, c) {
 
     case "GE":
       await show(env, u.id, msgId, T.infoTitle, ik([[btn(T.fName, `EF:${v.id}:name`), btn(T.fAddr, `EF:${v.id}:addr`)],
-        [btn(T.fPhone, `EF:${v.id}:phone`), btn(T.fCat, `EF:${v.id}:cat`)], back(L, v.id)]));
+        [btn(T.fPhone, `EF:${v.id}:phone`), btn(T.fCat, `EF:${v.id}:cat`)],
+        ...(v.category ? [[btn(t(L, "fSubs"), `EF:${v.id}:subs`)]] : []), back(L, v.id)]));
       return true;
     case "EF":
+      if (b === "subs" && v.category) { await subsScreen(env, u, msgId, v); return true; }
       if (b === "cat") {
         await show(env, u.id, msgId, t(L, "regCat"), ik([...chunk(CATS.map(x => btn(`${CAT_ICON[x]} ${T.cat[x]}`, `EC:${v.id}:${x}`)), 2), back(L, v.id)]));
         return true;
@@ -228,8 +252,21 @@ export async function settingsCallback(env, u, msgId, cmd, a, b, c) {
       if (["name", "addr", "phone"].includes(b)) await ask({ s: "set_info", field: b }, b === "name" ? T.writeName : b === "addr" ? T.writeAddr : T.writePhone);
       return true;
     case "EC":
-      if (CATS.includes(b)) await db.updateVenue(env, v.id, { category: b });
-      await settingsScreen(env, u, msgId, v.id, t(L, "saved"));
+      if (!CATS.includes(b)) { await settingsScreen(env, u, msgId, v.id); return true; }
+      if (b !== v.category) await db.updateVenue(env, v.id, { category: b, subs: null });
+      await subsScreen(env, u, msgId, await db.getVenue(env, v.id), t(L, "saved"));
+      return true;
+    case "EB": {
+      const cur = parseSubs(v.subs), subs = cur.includes(b) ? cur.filter(x => x !== b) : [...cur, b];
+      if (!subsOf(v.category, await extraSubs(env)).some(x => x.k === b)) return true;
+      await db.updateVenue(env, v.id, { subs: subs.length ? joinSubs(subs) : null });
+      await subsScreen(env, u, msgId, await db.getVenue(env, v.id));
+      return true;
+    }
+    case "EBO": await ask({ s: "set_subown" }, t(L, "subsOwnAsk")); return true;
+    case "GK":
+      await db.updateVenue(env, v.id, { checkin: v.checkin ? 0 : 1 });
+      await settingsScreen(env, u, msgId, v.id, t(L, "checkinAbout"));
       return true;
 
     case "GI":
@@ -240,6 +277,7 @@ export async function settingsCallback(env, u, msgId, cmd, a, b, c) {
       return true;
     case "GIL": await ask({ s: "set_logo" }, t(L, "regLogo")); return true;
     case "GID": await ask({ s: "set_desc" }, t(L, "regDesc")); return true;
+    case "GTB": await ask({ s: "set_tables" }, t(L, "tablesAsk", tablesOf(v).join(" "))); return true;
     case "GIX":
       await db.updateVenue(env, v.id, { photo: null });
       await settingsScreen(env, u, msgId, v.id, t(L, "saved"));

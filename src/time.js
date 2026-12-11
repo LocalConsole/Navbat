@@ -109,9 +109,23 @@ export function openDays(venue, n = venue.horizon || 14, nowMs = Date.now()) {
 // bookings: active bookings of that venue on that date [{start_min, end_min}].
 // A slot is free while fewer than `capacity` bookings overlap it; not in the break;
 // not earlier than now + lead minutes (venue.lead, default 15).
-export function freeSlots(venue, duration, date, bookings, nowMs = Date.now(), lead = venue.lead ?? 15) {
-  const step = Math.max(5, venue.step || 30), cap = Math.max(1, venue.capacity || 1);
+// Table booking (cafes, restaurants): venue.tables = JSON seats per table "[2,2,4,6]" (or an array).
+export function tablesOf(v) {
+  let t = v?.tables;
+  if (typeof t === "string") { try { t = JSON.parse(t); } catch { t = null; } }
+  return Array.isArray(t) ? t.map(Number).filter(n => Number.isInteger(n) && n >= 1 && n <= 50).slice(0, 100) : [];
+}
+export const maxGuests = v => Math.max(0, ...tablesOf(v));
+// tables that seat `guests`, smallest first (a couple doesn't take the 8-seat table): [tableNo, ...] (1-based)
+export const fitTables = (v, guests) => tablesOf(v).map((s, i) => [s, i + 1]).filter(([s]) => s >= guests).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[1]);
+// a table is free for [s, s + duration) when no active booking on it overlaps
+export const freeTable = (v, guests, s, duration, bookings) => fitTables(v, guests).find(no => !bookings.some(b => b.table_no === no && b.start_min < s + duration && b.end_min > s)) || null;
+
+// With tables (venue.tables) a slot is free while some table that seats `guests` is free; capacity is not used.
+export function freeSlots(venue, duration, date, bookings, nowMs = Date.now(), lead = venue.lead ?? 15, guests = 1) {
+  const step = Math.max(5, venue.step || 30), cap = Math.max(1, venue.capacity || 1), tables = tablesOf(venue).length > 0;
   const h = dayHours(venue, date);
+  if (tables && !fitTables(venue, guests).length) return [];
   if (!h) return [];
   if (date < localNow(venue.tz, nowMs).date) return [];
   const earliest = nowMs + lead * 60000;
@@ -123,6 +137,7 @@ export function freeSlots(venue, duration, date, bookings, nowMs = Date.now(), l
   return starts.filter(s => {
     if (startsAt(date, s, venue.tz) < earliest) return false;
     if (bs != null && be != null && s < be && s + duration > bs) return false;
+    if (tables) return !!freeTable(venue, guests, s, duration, bookings);
     return bookings.filter(b => b.start_min < s + duration && b.end_min > s).length < cap;
   });
 }

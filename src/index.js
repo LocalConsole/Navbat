@@ -6,7 +6,9 @@ import { cardHtml, qrPng } from "./qr.js";
 import { daily } from "./admin.js";
 import { log } from "./log.js";
 import { handleApi } from "./api.js";
-import { reviewPrompts, eraseUser, sha256 } from "./core.js";
+import { reviewPrompts, eraseUser, sha256, nagOwners } from "./core.js";
+import { trustCron } from "./trust.js";
+import { localNow } from "./time.js";
 import { userByRecovery, hit } from "./db.js";
 import APP from "./app.html";
 import PROMO from "../assets/promo.jpg";
@@ -20,12 +22,12 @@ input,button{font:inherit;padding:10px 14px;border-radius:10px;border:1px solid 
 
 const PRIVACY = PAGE("Navbat — политика конфиденциальности", `
 <h1>Navbat — политика конфиденциальности</h1>
-<p>Navbat (Telegram-бот и приложение для Android) помогает записываться в заведения (барбершопы, салоны и др.) и принимать записи. Редакция от 09.12.2026.</p>
+<p>Navbat (Telegram-бот и приложение для Android) помогает записываться в заведения (барбершопы, салоны, кафе и рестораны и др.), бронировать столы и принимать записи. Редакция от 09.12.2026.</p>
 <h2>Какие данные мы храним</h2>
 <ul><li>в боте — Telegram ID, имя и username; в приложении — случайный номер аккаунта (без Telegram);</li>
 <li>имя и номер телефона — для записи (владелец заведения звонит по нему); в приложении они обязательны при записи;</li>
-<li>ваши записи: заведение, услуга, дата и время; оценки, отзывы и жалобы, которые вы оставили;</li>
-<li>для владельцев — данные заведения, которые вы ввели, в том числе точку на карте и логотип;</li>
+<li>ваши записи и брони: заведение, услуга или стол, число гостей, дата и время; оценки, отзывы и жалобы, которые вы оставили;</li>
+<li>для владельцев — данные заведения, которые вы ввели, в том числе точку на карте, логотип и столы;</li>
 <li>токен push-уведомлений телефона (чтобы присылать уведомления о записях);</li>
 <li>журнал сообщений боту (текст и нажатые кнопки) — 30 дней, для поддержки и исправления ошибок.</li></ul>
 <p><b>Ваше местоположение</b> в приложении используется только на телефоне, чтобы показать места рядом, и на сервер не отправляется.</p>
@@ -37,12 +39,12 @@ const PRIVACY = PAGE("Navbat — политика конфиденциально
 Удаляется всё: аккаунт, имя, телефон, записи, отзывы, жалобы, ваши заведения. Сразу — из базы; из резервных копий — в течение 30 дней.</p>
 <hr>
 <h1>Maxfiylik siyosati</h1>
-<p>Navbat (Telegram-bot va Android ilovasi) muassasalarga yozilish va yozuvlarni qabul qilishga yordam beradi. Biz saqlaymiz: Telegram ID yoki ilova akkaunti raqami, ism, telefon (yozilish uchun), yozuvlaringiz, baholar, fikrlar va shikoyatlar, muassasa egalari uchun — muassasa ma'lumotlari va xaritadagi nuqta, push-xabarlar tokeni. Joylashuvingiz faqat telefonda ishlatiladi va serverga yuborilmaydi. Xizmat 16 yoshdan katta foydalanuvchilar uchun. Ism va telefoningizni faqat siz yozilgan muassasa egasi ko'radi; baho va fikrlarni hamma ko'radi. Ma'lumotlar uchinchi shaxslarga berilmaydi.</p>
+<p>Navbat (Telegram-bot va Android ilovasi) muassasalarga yozilish va yozuvlarni qabul qilishga yordam beradi. Biz saqlaymiz: Telegram ID yoki ilova akkaunti raqami, ism, telefon (yozilish uchun), yozuv va stol bronlaringiz (mehmonlar soni bilan), baholar, fikrlar va shikoyatlar, muassasa egalari uchun — muassasa ma'lumotlari va xaritadagi nuqta, push-xabarlar tokeni. Joylashuvingiz faqat telefonda ishlatiladi va serverga yuborilmaydi. Xizmat 16 yoshdan katta foydalanuvchilar uchun. Ism va telefoningizni faqat siz yozilgan muassasa egasi ko'radi; baho va fikrlarni hamma ko'radi. Ma'lumotlar uchinchi shaxslarga berilmaydi.</p>
 <p>O'chirish: ilovada «Yana» → «Barcha ma'lumotlarni o'chirish», botda <b>/delete_my_data</b> yoki <a href="/delete">/delete</a> sahifasida. Hammasi o'chiriladi: bazadan darhol, zaxira nusxalardan — 30 kun ichida.</p>
 <hr>
 <h1>Privacy policy (English)</h1>
-<p>Navbat (a Telegram bot and an Android app, package uz.navbat.app) lets people book visits to venues such as barbershops and salons, and lets venue owners accept bookings.</p>
-<ul><li><b>Data we store:</b> a random account number (or your Telegram ID if you use the bot), your name and phone number (required to book, so the venue can call you), your bookings, the ratings, reviews and complaints you leave, the venue details owners enter (including a map point and a logo), and a push-notification token. Bot messages are logged for 30 days for support.</li>
+<p>Navbat (a Telegram bot and an Android app, package uz.navbat.app) lets people book visits to venues such as barbershops, salons, cafes and restaurants (including table reservations), and lets venue owners accept bookings.</p>
+<ul><li><b>Data we store:</b> a random account number (or your Telegram ID if you use the bot), your name and phone number (required to book, so the venue can call you), your bookings and table reservations (with the number of guests), the ratings, reviews and complaints you leave, the venue details owners enter (including a map point and a logo), and a push-notification token. Bot messages are logged for 30 days for support.</li>
 <li><b>Location</b> is used only on your phone to show nearby places and is never sent to our server.</li>
 <li><b>Who sees it:</b> your name and phone are visible only to the venue you booked; ratings and reviews are public with your name. We do not sell or share data with third parties. Data is stored on Cloudflare; push notifications are delivered by Google Firebase. All traffic is encrypted (HTTPS).</li>
 <li><b>Age:</b> the service is for users aged 16 and over.</li>
@@ -54,11 +56,12 @@ const TERMS = PAGE("Navbat — условия использования", `
 <li>Заведения сами добавляют и обновляют свои данные и отвечают за них. Navbat не оказывает услуги заведений.</li>
 <li>Запрещено: выдуманные заведения, обман клиентов, оскорбительные отзывы, массовые ложные жалобы. Такие заведения и отзывы скрываются или удаляются.</li>
 <li>Заведение, на которое пожаловались несколько клиентов, временно скрывается до проверки администратором.</li>
-<li>Оценку можно поставить только после визита, одну на запись.</li></ul>
+<li>Оценку можно поставить только после визита, одну на запись.</li>
+<li>Бронь стола держится в пределах времени, которое указало заведение. Если планы изменились — отмените бронь, чтобы стол достался другим.</li></ul>
 <hr><h1>Foydalanish shartlari</h1>
 <ul><li>Xizmat bepul, 16 yoshdan.</li><li>Muassasalar o'z ma'lumotlari uchun o'zlari javob beradi.</li>
 <li>Taqiqlanadi: soxta muassasalar, aldov, haqoratli fikrlar, ommaviy yolg'on shikoyatlar.</li>
-<li>Bir nechta mijoz shikoyat qilgan muassasa administrator tekshiruvigacha yashiriladi.</li><li>Baho faqat tashrifdan keyin, har bir yozuvga bitta.</li></ul>`);
+<li>Bir nechta mijoz shikoyat qilgan muassasa administrator tekshiruvigacha yashiriladi.</li><li>Baho faqat tashrifdan keyin, har bir yozuvga bitta.</li><li>Stol broni muassasa ko'rsatgan vaqt ichida saqlanadi. Rejalar o'zgarsa — bronni bekor qiling.</li></ul>`);
 
 const DELETE_PAGE = msg => PAGE("Navbat — удалить данные", `
 <h1>Удалить все данные / Barcha ma'lumotlarni o'chirish</h1>
@@ -151,6 +154,10 @@ export default {
       if (env.PUBLIC_URL) await ensureWebhook(env, env.PUBLIC_URL);
       if (env.BOT_TOKEN) await reminders(env);
       await reviewPrompts(env);
+      await trustCron(env);
+      // once a day after 10:00 (Tashkent): owners without a point / a category get a reminder
+      const now = localNow(+(env.DEFAULT_TZ ?? 300) || 0);
+      if (now.min >= 600 && (await getMeta(env, "last_nag")) !== now.date) { await setMeta(env, "last_nag", now.date); await nagOwners(env); }
       // keeps the Render relay awake (it proxies the app to this Worker where *.workers.dev is blocked)
       if (env.RELAY_URL) ctx.waitUntil(fetch(env.RELAY_URL.replace(/\/$/, "") + "/healthz", { signal: AbortSignal.timeout(20000) }).catch(() => {}));
       if (env.BOT_TOKEN) await daily(env);

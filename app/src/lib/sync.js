@@ -4,9 +4,11 @@
 import * as db from "./db";
 import { api, isNet, loadToken, hasToken } from "./api";
 import { syncReminders, showNow } from "./remind";
+import { startsAt } from "./time";
 
 export const snapshot = () => ({
   user: db.get("user"), catalog: db.get("catalog", {}), my: db.get("my", {}), owner: db.get("owner", []), inbox: db.get("inbox", []),
+  tree: db.get("tree", []), allCats: db.get("allCats", []), trust: db.get("trust", null),
   ops: db.ops(), since: db.get("since", 0), lastOk: db.get("lastOk", 0), prefs: db.get("prefs", { lang: null, theme: "system" }),
 });
 
@@ -48,14 +50,31 @@ export async function pull() {
   const fresh = r.inbox.filter(x => !seen.has(x.id));
   const allInbox = [...fresh.reverse(), ...inbox].sort((a, b) => b.ts - a.ts).slice(0, 200);
   db.set("catalog", catalog); db.set("my", my); db.set("owner", owner); db.set("inbox", allInbox);
+  if (r.tree) db.set("tree", r.tree); if (r.allCats) db.set("allCats", r.allCats); if (r.trust) db.set("trust", r.trust);
   db.set("user", r.user); db.set("since", r.now); db.set("lastOk", Date.now());
   return { fresh: since ? fresh : [], full: r.full };
+}
+
+// bookings live on the phone, so it also cleans itself without internet:
+// a booking that was never sent and whose time has come is dropped; visits that ended over 30 days ago are forgotten
+export const endOf = b => (b.startsAt || 0) + Math.max(0, (b.end ?? b.start) - (b.start ?? 0)) * 60000;
+export function prune(nowMs = Date.now()) {
+  const catalog = db.get("catalog", {});
+  for (const o of db.ops()) {
+    const m = o.meta;
+    if (m?.kind === "book" && m.date && m.start != null && startsAt(m.date, m.start, catalog[m.venueId]?.tz ?? 300) < nowMs) db.delOp(o.id);
+  }
+  const my = db.get("my", {});
+  let gone = 0;
+  for (const id in my) if (endOf(my[id]) < nowMs - 30 * 86400000) { delete my[id]; gone++; }
+  if (gone) db.set("my", my);
 }
 
 // one round: queue → changes → reminders; notifications for new inbox items when push is not available
 export async function syncAll({ background = false } = {}) {
   if (!hasToken()) await loadToken();
   if (!hasToken()) return { ok: false };
+  prune();
   try {
     const failed = await flush();
     const { fresh } = await pull();

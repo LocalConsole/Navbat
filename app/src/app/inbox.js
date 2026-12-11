@@ -25,7 +25,7 @@ export default function Inbox() {
     <Screen header={<TopBar onBack={router.back} title={T.inbox} />}>
       {inbox.length ? <View style={{ gap: 8 }}>{inbox.map((x, i) => (
         <Appear key={x.id} i={i}><Card pad={14} style={{ flexDirection: "row", gap: 12 }} onPress={x.data?.venue ? () => router.push("/venue/" + x.data.venue) : undefined}>
-          <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: c.soft, alignItems: "center", justifyContent: "center" }}><Icon name={ICON[x.kind] || "bell"} size={18} color={c.or} /></View>
+          <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: c.soft, alignItems: "center", justifyContent: "center" }}><Icon name={ICON[x.kind] || "bell"} size={18} color={c.orT} /></View>
           <View style={{ flex: 1 }}>
             <Txt w="s" size={15}>{x.title}</Txt>
             {x.body ? <Txt size={14} mu style={{ marginTop: 3, lineHeight: 20 }}>{x.body}</Txt> : null}

@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS venues (
   id        INTEGER PRIMARY KEY AUTOINCREMENT,
   owner_id  INTEGER NOT NULL,
   name      TEXT NOT NULL,
-  category  TEXT DEFAULT 'other',
+  category  TEXT,                         -- src/cats.js CATS; NULL = not picked yet (not in filters)
   city      TEXT,
   address   TEXT,
   phone     TEXT,
@@ -52,7 +52,11 @@ CREATE TABLE IF NOT EXISTS venues (
   hidden    INTEGER DEFAULT 0,            -- hidden by complaints, waits for the admin
   mod_ok    INTEGER DEFAULT 0,            -- admin restored it: earlier complaints don't count
   rating_sum INTEGER DEFAULT 0,
-  rating_n  INTEGER DEFAULT 0
+  rating_n  INTEGER DEFAULT 0,
+  tables    TEXT,                         -- JSON seats per table [2,4,6]: table booking (cafes); NULL = by capacity
+  subs      TEXT,                         -- subcategory keys "barber,nails"
+  checkin   INTEGER DEFAULT 0,            -- 1 = the venue marks "came"; 0 = a visit counts by itself
+  nag_at    INTEGER DEFAULT 0             -- last reminder: add a point / pick a category
 );
 CREATE INDEX IF NOT EXISTS venues_updated ON venues(updated);
 CREATE INDEX IF NOT EXISTS venues_owner ON venues(owner_id);
@@ -83,7 +87,12 @@ CREATE TABLE IF NOT EXISTS bookings (
   client_phone TEXT,
   created      INTEGER,
   updated      INTEGER DEFAULT 0,
-  review_asked INTEGER DEFAULT 0
+  review_asked INTEGER DEFAULT 0,
+  guests       INTEGER,                   -- table booking: guests
+  table_no     INTEGER,                   -- table booking: 1-based index in venues.tables
+  settled      INTEGER DEFAULT 0,         -- reliability counted for this visit
+  confirm      INTEGER DEFAULT 1,         -- 0 = waits for the venue (client reliability < 50%)
+  came         INTEGER DEFAULT 0          -- the venue marked "came"
 );
 CREATE INDEX IF NOT EXISTS bookings_user_upd  ON bookings(user_id, updated);
 CREATE INDEX IF NOT EXISTS bookings_venue_upd ON bookings(venue_id, updated);
@@ -91,6 +100,7 @@ CREATE INDEX IF NOT EXISTS bookings_review    ON bookings(status, review_asked, 
 CREATE INDEX IF NOT EXISTS bookings_day    ON bookings(venue_id, date, status);
 CREATE INDEX IF NOT EXISTS bookings_user   ON bookings(user_id, status);
 CREATE INDEX IF NOT EXISTS bookings_remind ON bookings(status, reminded, starts_at);
+CREATE INDEX IF NOT EXISTS bookings_table  ON bookings(venue_id, date, table_no, status);
 
 CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);   -- webhook, admin_chat, last_report
 
@@ -196,4 +206,38 @@ CREATE TABLE IF NOT EXISTS hits (               -- simple rate limits (recover b
   k     TEXT PRIMARY KEY,
   n     INTEGER,
   until INTEGER
+);
+
+-- 1.0.2: reliability and subcategories (migrations/006_cats_trust.sql)
+CREATE TABLE IF NOT EXISTS client_marks (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id    INTEGER NOT NULL,                 -- the client
+  venue_id   INTEGER,
+  booking_id INTEGER,
+  kind       TEXT NOT NULL,                    -- visit | noshow | late | late_cancel | conflict | good
+  delta      INTEGER NOT NULL,
+  text       TEXT,                             -- the venue's note (only venues see it)
+  created    INTEGER NOT NULL,
+  disputed   INTEGER DEFAULT 0,                -- the client disputed it (once)
+  removed    INTEGER DEFAULT 0,                -- the admin removed it after a dispute
+  UNIQUE(booking_id, kind)
+);
+CREATE INDEX IF NOT EXISTS marks_user ON client_marks(user_id, created);
+
+-- subcategories the admin added from owners' suggestions; key = "x" || id
+CREATE TABLE IF NOT EXISTS subcats (
+  key     TEXT PRIMARY KEY,
+  cat     TEXT NOT NULL,
+  ru      TEXT NOT NULL,
+  uz      TEXT NOT NULL,
+  created INTEGER
+);
+CREATE TABLE IF NOT EXISTS subcat_suggest (
+  id       INTEGER PRIMARY KEY AUTOINCREMENT,
+  venue_id INTEGER NOT NULL,
+  user_id  INTEGER NOT NULL,
+  cat      TEXT NOT NULL,
+  name     TEXT NOT NULL,
+  created  INTEGER,
+  done     INTEGER DEFAULT 0
 );

@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap">
 <style>
-:root{--bg:#f2f2f0;--card:#fff;--ink:#18181b;--mu:#76767a;--line:#e4e4e1;--or:#ea580c;--or2:#fb923c;--soft:#ffedd5;--oink:#9a3412;--ok:#15803d;--bad:#dc2626;--sh:0 1px 2px rgba(28,25,23,.04),0 8px 24px -16px rgba(28,25,23,.18);--r:20px}
-.dark{--bg:#12100e;--card:#1d1a17;--ink:#f6f1ea;--mu:#a39a90;--line:#2c2723;--or:#f97316;--or2:#fdba74;--soft:rgba(249,115,22,.15);--oink:#fdba74;--sh:none}
+:root{--bg:#f4f5f9;--card:#fff;--card2:#f7f8fb;--ink:#0e1120;--mu:#575e72;--line:#e4e7ee;--or:#ea580c;--onor:#fff;--or2:#fb923c;--soft:#ffeee2;--oink:#9a3412;--ok:#15803d;--oks:#dcfce7;--bad:#c81e1e;--bads:#fee2e2;--warn:#b45309;--warns:#fef3c7;--sh:0 1px 2px rgba(27,33,56,.05),0 10px 26px -14px rgba(27,33,56,.22);--r:20px}
+.dark{--bg:#0b0d12;--card:#161a23;--card2:#1e2330;--ink:#f4f6fa;--mu:#a7afc0;--line:#262c38;--or:#ff7a1a;--onor:#160a02;--or2:#ffb27a;--soft:rgba(255,122,26,.16);--oink:#ffb27a;--ok:#4ade80;--oks:rgba(74,222,128,.14);--bad:#f87171;--bads:rgba(248,113,113,.14);--warn:#fbbf24;--warns:rgba(251,191,36,.14);--sh:none}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.45 Onest,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
 body{padding:0 16px calc(92px + env(safe-area-inset-bottom));min-height:100svh}
@@ -38,7 +38,7 @@ p{margin:0}
 .chips::-webkit-scrollbar{display:none}
 .chip{flex:none;border:1px solid var(--line);background:var(--card);border-radius:99px;height:40px;padding:0 14px;display:flex;align-items:center;gap:6px;font-size:14.5px;font-weight:500;white-space:nowrap;transition:background .15s,border-color .15s,transform .1s}
 .chip:active{transform:scale(.97)}
-.chip.on{background:var(--or);border-color:var(--or);color:#fff}
+.chip.on{background:var(--or);border-color:var(--or);color:var(--onor)}
 .list{display:grid;gap:10px;margin-top:14px}
 .vc{display:grid;grid-template-columns:56px 1fr auto;gap:14px;align-items:center;background:var(--card);border-radius:var(--r);padding:14px;border:1px solid var(--line);box-shadow:var(--sh);text-align:left;width:100%;transition:transform .12s}
 .vc:active{transform:scale(.985)}
@@ -72,13 +72,13 @@ p{margin:0}
 .dt.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .dt.on small{color:inherit;opacity:.7}
 .dt.off{opacity:.4}
-.dt .dot{position:absolute;top:-6px;right:-5px;box-shadow:0 0 0 2px var(--bg);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--or);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center}
+.dt .dot{position:absolute;top:-6px;right:-5px;box-shadow:0 0 0 2px var(--bg);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--or);color:var(--onor);font-size:11px;font-weight:700;display:grid;place-items:center}
 .slots{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .sl{height:46px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:15.5px;font-variant-numeric:tabular-nums;transition:background .12s,transform .1s}
 .sl:active{transform:scale(.96)}
-.sl.on{background:var(--or);border-color:var(--or);color:#fff}
+.sl.on{background:var(--or);border-color:var(--or);color:var(--onor)}
 .bar{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(to top,var(--bg) 70%,transparent);z-index:20}
-.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:54px;border:0;border-radius:18px;background:var(--or);color:#fff;font-weight:700;font-size:16.5px;letter-spacing:-.01em;transition:transform .1s,opacity .15s,background .15s}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:54px;border:0;border-radius:18px;background:var(--or);color:var(--onor);font-weight:700;font-size:16.5px;letter-spacing:-.01em;transition:transform .1s,opacity .15s,background .15s}
 .btn:active{transform:scale(.98)}
 .btn[disabled]{opacity:.45;pointer-events:none}
 .btn.ink{background:var(--ink);color:var(--bg)}
@@ -92,7 +92,7 @@ p{margin:0}
 .tabs svg{width:22px;height:22px}
 .back{display:inline-flex;align-items:center;gap:4px;border:0;background:none;color:var(--mu);font-weight:600;padding:16px 0 6px;font-size:15px}
 .tg .back{display:none}
-.ticket{background:var(--or);color:#fff;border-radius:24px;position:relative;overflow:hidden;box-shadow:0 18px 40px -20px var(--or)}
+.ticket{background:var(--or);color:var(--onor);border-radius:24px;position:relative;overflow:hidden;box-shadow:0 18px 40px -20px var(--or)}
 .ticket .t1{padding:20px 20px 18px}
 .ticket .t2{padding:16px 20px 20px;border-top:2px dashed rgba(255,255,255,.45);position:relative}
 .ticket .t2::before,.ticket .t2::after{content:"";position:absolute;top:-13px;width:24px;height:24px;border-radius:50%;background:var(--bg)}
@@ -118,6 +118,15 @@ textarea.in{height:auto;min-height:88px;padding:12px 14px;resize:vertical}
 .in:focus{border-color:var(--or);box-shadow:0 0 0 3px var(--soft)}
 select.in{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--mu) 50%),linear-gradient(135deg,var(--mu) 50%,transparent 50%);background-position:calc(100% - 20px) 22px,calc(100% - 15px) 22px;background-size:5px 5px;background-repeat:no-repeat}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.in.bad{border:2px solid var(--bad);background:var(--bads)}.f.bad>span{color:var(--bad)}.ferr{display:block;color:var(--bad);font-size:13px;margin:6px 2px 0}.boxbad{outline:2px solid var(--bad);outline-offset:3px;border-radius:16px}
+.prog{display:flex;gap:6px;margin:6px 2px 10px}.prog i{flex:1;height:5px;border-radius:3px;background:var(--line)}.prog i.on{background:var(--or)}
+.pmap{position:relative;height:300px;border-radius:20px;overflow:hidden;background:var(--card2);border:1px solid var(--line)}.pmap .m{position:absolute;inset:0}
+.pmap .pc{position:absolute;left:50%;top:50%;width:34px;height:46px;margin:-46px 0 0 -17px;pointer-events:none;transition:transform .15s}.pmap.mv .pc{transform:translateY(-7px)}
+.pmap .pc b{display:block;width:34px;height:34px;border-radius:50%;background:var(--or);border:3px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.25)}.pmap .pc b:after{content:'';display:block;width:10px;height:10px;border-radius:50%;background:#fff;margin:9px auto}.pmap .pc i{display:block;width:3px;height:12px;margin:0 auto;background:var(--or)}
+.pmap .me{width:16px;height:16px;border-radius:50%;background:#2563eb;border:3px solid #fff;box-shadow:0 0 0 6px rgba(37,99,235,.2)}.pmap .loc{position:absolute;right:12px;bottom:12px;width:46px;height:46px;border-radius:50%;border:0;background:var(--card);box-shadow:var(--sh);font-size:20px;z-index:2}
+.pmap .maplibregl-ctrl-attrib a{pointer-events:none;color:inherit;text-decoration:none}.pmap .maplibregl-ctrl-attrib-button{display:none}.dark .pmap .maplibregl-ctrl-attrib{background:rgba(11,13,18,.6);color:#8a91a3}
+.qbar{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));display:flex;gap:8px;padding:6px;border-radius:22px;background:var(--card);box-shadow:var(--sh);border:1px solid var(--line);z-index:20}body:has(nav.tabs) .qbar{bottom:calc(84px + env(safe-area-inset-bottom))}.qbar button{flex:1;height:50px;border:0;border-radius:16px;background:var(--soft);color:var(--oink);font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center;gap:6px}.qbar button.or{background:var(--or);color:var(--onor)}
+.qbig{display:block;width:230px;height:230px;margin:4px auto 10px;border-radius:20px;background:#fff;padding:12px;border:1px solid var(--line)}.acts3{display:flex;gap:8px;margin-top:14px}.acts3 button{flex:1;min-height:70px;border:0;border-radius:18px;background:var(--soft);color:var(--oink);font-weight:600;font-size:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:6px}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:4px;margin:4px 0 14px}
 .seg button{border:0;background:none;height:38px;border-radius:12px;font-weight:600;font-size:14.5px;color:var(--mu)}
 .seg button.on{background:var(--ink);color:var(--bg)}
@@ -161,7 +170,7 @@ input,textarea{caret-color:var(--or)}
 .in:focus-visible{outline:0}
 svg{flex:none}
 .mu svg,.sm svg,.pill svg{vertical-align:-3px}
-.ok-ic{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--or);color:#fff;margin-right:8px;vertical-align:-5px}
+.ok-ic{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--or);color:var(--onor);margin-right:8px;vertical-align:-5px}
 .qr{display:block;width:180px;height:180px;margin:6px auto 12px;border-radius:16px;background:#fff;padding:8px}
 .hero-own{background:var(--ink);color:var(--bg);border-radius:26px;padding:24px 20px;margin-top:6px}
 .hero-own h2{font-size:26px;line-height:1.1;letter-spacing:-.03em}
@@ -172,6 +181,12 @@ svg{flex:none}
 .wk{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:14.5px}
 .wk span{color:var(--mu)}
 .wk .now{color:var(--or);font-weight:600}
+.tp{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:4px 10px;font:700 12.5px/1.3 inherit;margin-top:6px}
+.tp.ok{background:var(--oks);color:var(--ok)}.tp.warn{background:var(--warns);color:var(--warn)}.tp.bad{background:var(--bads);color:var(--bad)}.tp.mu{background:var(--line);color:var(--mu)}
+.notes{margin:6px 0 0;padding-left:10px;border-left:2px solid var(--line);font-size:13px}
+.subs{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.trustc{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:var(--r);padding:14px;margin-bottom:14px;box-shadow:var(--sh);border:0;width:100%;text-align:left;color:var(--ink)}
+.trustc .sc{width:48px;height:48px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-weight:800}
 </style>
 </head>
 <body>
@@ -195,11 +210,18 @@ if (IN_TG) {
 // ---------- texts
 const TX = {
   ru: {
+    subsSub: "Отметьте всё, что подходит — по этому вас найдут в фильтрах", catNeed: "Выберите категорию", point: "Точка на карте", pointNeed: "Нужна точка — без неё клиенты не найдут вас. Нажмите и разрешите доступ к местоположению.", myLoc: "📍 Определить моё место", locNo: "Не удалось определить место. Отправьте точку боту: /start → «Моё заведение»",
+    trustTitle: "Моя надёжность", trustSub: "Её видят заведения. Минусы сгорают через 90 дней.", trustNone: "Минусов нет", trustLow: "Ниже 70%: можно держать только одну запись", trustVeryLow: "Ниже 50%: заведение подтверждает каждую запись", trustBlocked: d => `Запись закрыта до ${d}: 3 неявки за 30 дней`,
+    kind: { visit: "Визит", noshow: "Не пришёл", late: "Опоздал", late_cancel: "Поздняя отмена", conflict: "Конфликт", good: "Всё отлично", came: "Пришёл" },
+    dispute: "Оспорить", disputeQ: "Что случилось? Администратор проверит.", disputeSent: "Отправлено администратору", disputed: "На проверке",
+    waitConfirm: "Ждёт подтверждения заведения", confirmB: "Подтвердить", decline: "Отклонить", confirmed: "Подтверждено", declined: "Отклонено",
+    markTitle: "Как прошёл визит?", markText: "Заметка для других заведений (до 200 знаков)", markTextReq: "Опишите коротко, что случилось", marked: "Отмечено", mark: "Отметить",
+    clientTrust: n => `Надёжность ${n}%`, clientNew: "Новый клиент",
     tFind: "Записаться", tMy: "Мои записи", tOwn: "Заведение",
     hi: n => `Привет, ${n}!`, hiQ: "Куда <em>запишемся</em>?", search: "Барбершоп, салон, адрес…", all: "Все",
     none: "Ничего не нашлось", noneSub: "Попробуйте другую категорию или слово", from: n => `от ${n}`,
     services: "Услуги", hours: "Часы работы", about: "О заведении", route: "Маршрут", call: "Позвонить", paused: "Заведение сейчас не принимает записи",
-    pickSvc: "Выберите услугу", pickDay: "День", pickTime: "Время", noSlots: "На этот день свободного времени нет", noDays: "Нет свободных дней",
+    pickSvc: "Выберите услугу", guests: "Гостей", guestsN: n => n + " " + (n % 10 === 1 && n % 100 !== 11 ? "гость" : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? "гостя" : "гостей"), pickDay: "День", pickTime: "Время", noSlots: "На этот день свободного времени нет", noDays: "Нет свободных дней",
     min: "мин", h: "ч", sum: "сум", free: "бесплатно",
     bookAt: t => `Записаться на ${t}`, chooseTime: "Выберите время", confirm: "Подтвердите запись", yourName: "Ваше имя", yourPhone: "Телефон (по желанию)",
     sharePhone: "Взять номер из Telegram", book: "Записаться", booked: "Вы записаны!", bookedSub: "За час до визита бот напомнит в чате.",
@@ -219,16 +241,27 @@ const TX = {
     days: "дн.", own: "Свои времена начала", ownHint: "Например: 10:00, 11:30, 14:00. Пусто — сетка по шагу.", closed: "Закрытые даты", closedHint: "Отпуск, праздники — в эти дни записи нет", add: "Добавить",
     delVenue: "Удалить заведение", delVenueQ: "Удалить заведение? Будущие записи отменятся, клиенты получат уведомление.", deletedV: "Заведение удалено",
     pause: "Поставить на паузу", resume: "Снова принимать записи", clash: n => `На закрытые даты уже есть записи: ${n}. Отмените их во вкладке «Записи».`,
+    stepN: (n, k) => `Шаг ${n} из ${k}`, stepNames: ["Название и категория", "Где вы находитесь", "Услуги", "График работы"], next: "Далее →", prevStep: "← Назад",
+    eReqName: "Введите название — минимум 2 буквы", eReqPhone: "Введите номер, например +998 90 123 45 67", eReqSvc: "Нужна хотя бы одна услуга с названием", eReqWeek: "Отметьте хотя бы один рабочий день", eFixAbove: "Исправьте поля, отмеченные красным", eName: "Укажите имя",
+    pointHint: "Двигайте карту, чтобы оранжевая булавка стояла на входе. Кнопка 📍 покажет, где вы сейчас.", pointHere: "Да, здесь моё заведение", pointOk: "✓ Точка сохранена", pointMoved: "Карту сдвинули — нажмите «Да, здесь», чтобы сохранить новое место", addrLoading: "Определяю адрес…", addrNone: "Адрес не определился — это не страшно", addrUse: "Подставить этот адрес", mapFail: "Карта не загрузилась — проверьте интернет",
+    readyOpen: "Открыть заведение", qrShow: "QR-код", linkShort: "Ссылка",
     regTitle: "Новое заведение", regSvc: "Услуги", regSvcHint: "Хотя бы одна: название, длительность, цена", create: "Создать заведение", created: "Заведение готово!", createdSub: "Отправьте ссылку клиентам или распечатайте QR-код.",
     need: "Заполните название и хотя бы одну услугу", err: "Ошибка, попробуйте ещё раз", authErr: "Откройте приложение через бота @", lead0: "сразу", openBot: "Открыть бота",
     client: "Клиент", write: "Написать", leadM: m => m === 0 ? "сразу" : m < 60 ? `${m} мин` : m < 1440 ? `${m / 60} ч` : `${m / 1440} дн.`, off: "выходной", every: "каждые",
   },
   uz: {
+    subsSub: "Mos keladiganlarning hammasini belgilang", catNeed: "Toifani tanlang", point: "Xaritadagi nuqta", pointNeed: "Nuqta kerak — busiz mijozlar sizni topa olmaydi. Bosing va joylashuvga ruxsat bering.", myLoc: "📍 Joyimni aniqlash", locNo: "Joyni aniqlab bo'lmadi. Botga nuqta yuboring: /start → «Muassasam»",
+    trustTitle: "Ishonchliligim", trustSub: "Uni muassasalar ko'radi. Minuslar 90 kundan keyin o'chadi.", trustNone: "Minuslar yo'q", trustLow: "70% dan past: faqat bitta yozilish", trustVeryLow: "50% dan past: har bir yozilishni muassasa tasdiqlaydi", trustBlocked: d => `${d} gacha yozilish yopiq: 30 kunda 3 marta kelmagan`,
+    kind: { visit: "Tashrif", noshow: "Kelmadi", late: "Kechikdi", late_cancel: "Kech bekor qildi", conflict: "Nizo", good: "Hammasi a'lo", came: "Keldi" },
+    dispute: "E'tiroz", disputeQ: "Nima bo'ldi? Administrator tekshiradi.", disputeSent: "Administratorga yuborildi", disputed: "Tekshiruvda",
+    waitConfirm: "Muassasa tasdiqlashini kutmoqda", confirmB: "Tasdiqlash", decline: "Rad etish", confirmed: "Tasdiqlandi", declined: "Rad etildi",
+    markTitle: "Tashrif qanday o'tdi?", markText: "Boshqa muassasalar uchun izoh (200 belgigacha)", markTextReq: "Nima bo'lganini qisqa yozing", marked: "Belgilandi", mark: "Belgilash",
+    clientTrust: n => `Ishonchlilik ${n}%`, clientNew: "Yangi mijoz",
     tFind: "Yozilish", tMy: "Yozuvlarim", tOwn: "Muassasa",
     hi: n => `Salom, ${n}!`, hiQ: "Qayerga <em>yozilamiz</em>?", search: "Sartarosh, salon, manzil…", all: "Hammasi",
     none: "Hech narsa topilmadi", noneSub: "Boshqa toifa yoki so'zni sinab ko'ring", from: n => `${n} dan`,
     services: "Xizmatlar", hours: "Ish vaqti", about: "Muassasa haqida", route: "Yo'nalish", call: "Qo'ng'iroq", paused: "Muassasa hozir yozuv qabul qilmayapti",
-    pickSvc: "Xizmatni tanlang", pickDay: "Kun", pickTime: "Vaqt", noSlots: "Bu kunga bo'sh vaqt yo'q", noDays: "Bo'sh kunlar yo'q",
+    pickSvc: "Xizmatni tanlang", guests: "Mehmonlar", guestsN: n => n + " kishi", pickDay: "Kun", pickTime: "Vaqt", noSlots: "Bu kunga bo'sh vaqt yo'q", noDays: "Bo'sh kunlar yo'q",
     min: "daq", h: "soat", sum: "so'm", free: "bepul",
     bookAt: t => `${t} ga yozilish`, chooseTime: "Vaqtni tanlang", confirm: "Yozuvni tasdiqlang", yourName: "Ismingiz", yourPhone: "Telefon (ixtiyoriy)",
     sharePhone: "Raqamni Telegramdan olish", book: "Yozilish", booked: "Siz yozildingiz!", bookedSub: "Tashrifdan bir soat oldin bot chatda eslatadi.",
@@ -248,6 +281,10 @@ const TX = {
     days: "kun", own: "O'z boshlanish vaqtlari", ownHint: "Masalan: 10:00, 11:30, 14:00. Bo'sh — qadam bo'yicha.", closed: "Yopiq sanalar", closedHint: "Ta'til, bayramlar — bu kunlarda yozuv yo'q", add: "Qo'shish",
     delVenue: "Muassasani o'chirish", delVenueQ: "Muassasa o'chirilsinmi? Kelgusi yozuvlar bekor qilinadi, mijozlarga xabar boradi.", deletedV: "Muassasa o'chirildi",
     pause: "Pauzaga qo'yish", resume: "Yana yozuv qabul qilish", clash: n => `Yopiq sanalarda ${n} ta yozuv bor. Ularni «Yozuvlar»da bekor qiling.`,
+    stepN: (n, k) => `${k} tadan ${n}-qadam`, stepNames: ["Nomi va toifa", "Qayerda joylashgansiz", "Xizmatlar", "Ish jadvali"], next: "Keyingi →", prevStep: "← Orqaga",
+    eReqName: "Nomini kiriting — kamida 2 harf", eReqPhone: "Raqamni kiriting, masalan +998 90 123 45 67", eReqSvc: "Nomi bor kamida bitta xizmat kerak", eReqWeek: "Kamida bitta ish kunini belgilang", eFixAbove: "Qizil bilan belgilangan maydonlarni to'g'rilang", eName: "Ismingizni kiriting",
+    pointHint: "Xaritani suring — to'q sariq belgi kirish joyida tursin. 📍 tugmasi hozir qayerdaligingizni ko'rsatadi.", pointHere: "Ha, muassasam shu yerda", pointOk: "✓ Nuqta saqlandi", pointMoved: "Xarita surildi — yangi joyni saqlash uchun «Ha, shu yerda»ni bosing", addrLoading: "Manzil aniqlanmoqda…", addrNone: "Manzil aniqlanmadi — bu muammo emas", addrUse: "Bu manzilni qo'yish", mapFail: "Xarita yuklanmadi — internetni tekshiring",
+    readyOpen: "Muassasani ochish", qrShow: "QR-kod", linkShort: "Havola",
     regTitle: "Yangi muassasa", regSvc: "Xizmatlar", regSvcHint: "Kamida bittasi: nomi, davomiyligi, narxi", create: "Muassasani yaratish", created: "Muassasa tayyor!", createdSub: "Havolani mijozlarga yuboring yoki QR-kodni chop eting.",
     need: "Nomi va kamida bitta xizmatni kiriting", err: "Xato, qayta urinib ko'ring", authErr: "Ilovani bot orqali oching @", lead0: "darhol", openBot: "Botni ochish",
     client: "Mijoz", write: "Yozish", leadM: m => m === 0 ? "darhol" : m < 60 ? `${m} daq` : m < 1440 ? `${m / 60} soat` : `${m / 1440} kun`, off: "dam olish", every: "har",
@@ -279,7 +316,9 @@ const addDays = (date, n) => { const [y, m, d] = date.split("-").map(Number); co
 const wdOf = date => { const [y, m, d] = date.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d)).getUTCDay(); };
 const dd = date => +date.slice(8);
 const dayName = (date, today) => date === today ? L.today : date === addDays(today, 1) ? L.tomorrow : `${S.me.wd[LANG][wdOf(date)]}, ${dd(date)}.${date.slice(5, 7)}`;
-const catName = c => S.me.catNames[LANG][c] || c;
+const OLDC = { barber: "beauty", nails: "beauty" };
+const catName = c => (S.me.allCats || []).find(x => x.k === (OLDC[c] || c))?.[LANG] || S.me.catNames[LANG][OLDC[c] || c] || c;
+const subName = (c, k) => (S.me.allCats || []).find(x => x.k === (OLDC[c] || c))?.subs.find(x => x.k === k)?.[LANG];
 const ic = (p, size = 18, w = 1.8) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const CI = {
   barber: '<circle cx="6" cy="6" r="2.6"/><circle cx="6" cy="18" r="2.6"/><path d="M8 7.6 20 19M8 16.4 20 5"/>',
@@ -289,9 +328,14 @@ const CI = {
   health: '<path d="M9.5 4h5v5.5H20v5h-5.5V20h-5v-5.5H4v-5h5.5z"/>',
   edu: '<path d="M4 5.5C6.5 4.5 9.5 4.5 12 6c2.5-1.5 5.5-1.5 8-.5V19c-2.5-1-5.5-1-8 .5-2.5-1.5-5.5-1.5-8-.5z"/><path d="M12 6v13.5"/>',
   sport: '<path d="M6.5 7v10M3.5 9.5v5M17.5 7v10M20.5 9.5v5M6.5 12h11"/>',
+  food: '<path d="M7 3v7a2 2 0 0 0 2 2v9M11 3v7a2 2 0 0 1-2 2M9 3v6"/><path d="M17 21V3c-2 1.5-3 4-3 7v3h3"/>',
   other: '<circle cx="6.5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="17.5" cy="12" r="1.4"/>',
 };
 const EI = {
+  copy: '<rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>',
+  share: '<circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="M8.2 10.8l7.6-4.1M8.2 13.2l7.6 4.1"/>',
+  print: '<path d="M7 9V4h10v5"/><rect x="4" y="9" width="16" height="8" rx="2"/><path d="M7 14h10v6H7z"/>',
+  qr: '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/>',
   cup: '<path d="M4 9h13v4a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6z"/><path d="M17 11h1.5a2.5 2.5 0 0 1 0 5H17"/><path d="M8.5 3.5v2.5M12.5 3.5v2.5"/>',
   moon: '<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/>',
   lock: '<rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>',
@@ -300,7 +344,8 @@ const EI = {
   right: '<path d="m10 6 6 6-6 6"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
 };
-const catIcon = c => ic(CI[c] || CI.other, 16);
+const CIA = { spa: "health", food: "food", sport: "sport", fun: "edu", home: "auto", pets: "other" };
+const catIcon = c => ic(CI[c] || CI[CIA[c]] || CI.other, 16);
 const initial = n => esc((String(n || "?").replace(/[«»"']/g, "").trim()[0] || "?").toUpperCase());
 const avatar = (v, cls = "av") => `<div class="${cls}">${v.logo ? `<img src="${esc(v.logo)}" alt="" onerror="this.replaceWith(document.createTextNode('${initial(v.name)}'))">` : initial(v.name)}</div>`;
 const haptic = (k = "light") => { try { IN_TG && tg.HapticFeedback.impactOccurred(k); } catch {} };
@@ -355,9 +400,16 @@ function screenFind() {
   <div class="top"><div class="brand"><i></i>navbat</div><div class="lang">${["ru", "uz"].map(l => `<button class="${LANG === l ? "on" : ""}" onclick="setLang('${l}')">${l.toUpperCase()}</button>`).join("")}</div></div>
   <div class="hello"><p class="mu">${L.hi(first)}</p><h1>${L.hiQ}</h1></div>
   <div class="search">${I.search}<input id="q" type="search" placeholder="${L.search}" value="${esc(S.q)}" enterkeyhint="search" autocomplete="off"></div>
-  <div class="chips"><button class="chip ${!S.cat ? "on" : ""}" data-c="">${L.all}</button>${S.me.cats.map(c => `<button class="chip ${S.cat === c ? "on" : ""}" data-c="${c}">${catIcon(c)} ${esc(catName(c))}</button>`).join("")}</div>
+  <div class="chips"><button class="chip ${!S.cat ? "on" : ""}" data-c="">${L.all}</button>${(S.me.tree || []).map(c => `<button class="chip ${S.cat === c.k ? "on" : ""}" data-c="${c.k}">${catIcon(c.k)} ${esc(c[LANG])}</button>`).join("")}</div>
+  <div id="subc"></div>
   <div id="vl"><div class="spin"></div></div>`;
-  document.querySelectorAll(".chip[data-c]").forEach(b => b.onclick = () => { S.cat = b.dataset.c || null; haptic(); document.querySelectorAll(".chip[data-c]").forEach(x => x.classList.toggle("on", x === b)); loadVenues(); });
+  const drawSubs = () => {
+    const subs = (S.me.tree || []).find(c => c.k === S.cat)?.subs || [];
+    $("#subc").innerHTML = subs.length > 1 ? `<div class="chips" style="margin-top:-4px"><button class="chip ${!S.sub ? "on" : ""}" data-s="">${L.all}</button>${subs.map(x => `<button class="chip ${S.sub === x.k ? "on" : ""}" data-s="${x.k}">${esc(x[LANG])}</button>`).join("")}</div>` : "";
+    $("#subc").querySelectorAll("[data-s]").forEach(b => b.onclick = () => { S.sub = b.dataset.s || null; haptic(); drawSubs(); loadVenues(); });
+  };
+  drawSubs();
+  document.querySelectorAll(".chip[data-c]").forEach(b => b.onclick = () => { S.cat = b.dataset.c || null; S.sub = null; drawSubs(); haptic(); document.querySelectorAll(".chip[data-c]").forEach(x => x.classList.toggle("on", x === b)); loadVenues(); });
   let tmr; $("#q").oninput = e => { S.q = e.target.value; clearTimeout(tmr); tmr = setTimeout(loadVenues, 300); };
   loadVenues();
 }
@@ -366,7 +418,7 @@ async function loadVenues() {
   const n = ++vreq, el = $("#vl");
   if (!el) return;
   try {
-    const qp = new URLSearchParams(); if (S.cat) qp.set("cat", S.cat); if (S.q.trim()) qp.set("q", S.q.trim());
+    const qp = new URLSearchParams(); if (S.cat) qp.set("cat", S.cat); if (S.sub) qp.set("sub", S.sub); if (S.q.trim()) qp.set("q", S.q.trim());
     const r = await api("/venues?" + qp);
     if (n !== vreq || !$("#vl")) return;
     $("#vl").innerHTML = r.venues.length ? `<div class="list">${r.venues.map(v => `<button class="vc" data-v="${v.id}">${avatar(v)}<div><b>${esc(v.name)}</b><div class="mu">${catIcon(v.category)} ${esc(catName(v.category))}${v.ratingN ? ` · <span class="stars">★ ${v.rating.toFixed(1)}</span>` : ""}</div>${v.address || v.city ? `<div class="mu">${esc(v.address || v.city)}</div>` : ""}</div>${v.from ? `<span class="from">${L.from(money(v.from))}</span>` : ""}</button>`).join("")}</div>`
@@ -408,15 +460,19 @@ async function screenVenue({ id }) {
 async function screenBook(p) {
   const v = p.v;
   p.sid ??= v.services[0]?.id; p.date ??= v.days[0]; p.time ??= null;
+  const maxG = v.tables?.length ? Math.max(...v.tables) : 0;
+  if (maxG) p.g ??= Math.min(2, maxG);
   const s = v.services.find(x => x.id === p.sid);
   app.innerHTML = backBtn() + `
   <div class="vhead" style="margin-bottom:6px">${avatar(v)}<div><h2>${esc(v.name)}</h2><p class="mu sm">${esc(s.name)} · ${dur(s.duration)} · ${price(s.price)}</p></div></div>
   ${v.services.length > 1 ? `<div class="chips" style="margin-top:6px">${v.services.map(x => `<button class="chip ${x.id === p.sid ? "on" : ""}" data-s="${x.id}">${esc(x.name)}</button>`).join("")}</div>` : ""}
+  ${maxG ? `<h3>${L.guests}</h3><div class="chips">${Array.from({ length: Math.min(maxG, 12) }, (_, i) => `<button class="chip ${i + 1 === p.g ? "on" : ""}" data-g="${i + 1}">${i + 1}</button>`).join("")}</div>` : ""}
   <h3>${L.pickDay}</h3>
   ${v.days.length ? `<div class="dates">${v.days.map(d => `<button class="dt ${d === p.date ? "on" : ""}" data-d="${d}"><small>${d === v.today ? L.today : d === addDays(v.today, 1) ? L.tomorrow : S.me.wd[LANG][wdOf(d)]}</small><b>${dd(d)}</b></button>`).join("")}</div>` : `<div class="card mu">${L.noDays}</div>`}
   <h3>${L.pickTime}</h3><div id="sl"><div class="spin"></div></div>
   <div class="bar"><button class="btn" id="go" disabled>${L.chooseTime}</button></div>`;
   document.querySelectorAll(".chip[data-s]").forEach(b => b.onclick = () => { p.sid = +b.dataset.s; p.time = null; haptic(); screenBook(p); });
+  document.querySelectorAll(".chip[data-g]").forEach(b => b.onclick = () => { p.g = +b.dataset.g; p.time = null; haptic(); document.querySelectorAll(".chip[data-g]").forEach(x => x.classList.toggle("on", x === b)); loadSlots(p); });
   document.querySelectorAll(".dt[data-d]").forEach(b => b.onclick = () => { p.date = b.dataset.d; p.time = null; haptic(); document.querySelectorAll(".dt").forEach(x => x.classList.toggle("on", x === b)); loadSlots(p); });
   $(".dt.on")?.scrollIntoView({ inline: "center", block: "nearest" });
   $("#go").onclick = () => confirmSheet(p);
@@ -425,7 +481,7 @@ async function screenBook(p) {
 async function loadSlots(p) {
   const el = $("#sl"); el.innerHTML = '<div class="spin"></div>'; updGo(p);
   try {
-    const r = await api(`/slots?service=${p.sid}&date=${p.date}`);
+    const r = await api(`/slots?service=${p.sid}&date=${p.date}` + (p.g ? `&guests=${p.g}` : ""));
     if (!$("#sl")) return;
     $("#sl").innerHTML = r.slots.length ? `<div class="slots">${r.slots.map(m => `<button class="sl ${m === p.time ? "on" : ""}" data-m="${m}">${hm(m)}</button>`).join("")}</div>` : `<div class="card mu">${L.noSlots}</div>`;
     document.querySelectorAll(".sl").forEach(b => b.onclick = () => { p.time = +b.dataset.m; haptic(); document.querySelectorAll(".sl").forEach(x => x.classList.toggle("on", x === b)); updGo(p); });
@@ -443,7 +499,7 @@ function sheet(html) {
 function confirmSheet(p) {
   const v = p.v, s = v.services.find(x => x.id === p.sid);
   const sh = sheet(`<h2>${L.confirm}</h2>
-    <div class="card" style="margin:14px 0"><div class="rowx"><div><b>${esc(s.name)}</b><div class="mu sm">${esc(v.name)}</div></div><div style="text-align:right"><b style="font-size:22px;color:var(--or)">${hm(p.time)}</b><div class="mu sm">${dayName(p.date, v.today)}</div></div></div></div>
+    <div class="card" style="margin:14px 0"><div class="rowx"><div><b>${esc(s.name)}${p.g ? " · " + L.guestsN(p.g) : ""}</b><div class="mu sm">${esc(v.name)}</div></div><div style="text-align:right"><b style="font-size:22px;color:var(--or)">${hm(p.time)}</b><div class="mu sm">${dayName(p.date, v.today)}</div></div></div></div>
     <label class="f"><span>${L.yourName}</span><input class="in" id="nm" value="${esc(S.me.user.name || "")}" maxlength="80" autocomplete="name"></label>
     <label class="f"><span>${L.yourPhone}</span><input class="in" id="ph" type="tel" inputmode="tel" value="${esc(S.me.user.phone || "")}" placeholder="+998 90 123 45 67" maxlength="20"></label>
     ${IN_TG && tg.requestContact && !S.me.user.phone ? `<button class="btn ghost sm" id="share" style="width:100%;margin:-2px 0 14px">${L.sharePhone}</button>` : ""}
@@ -453,7 +509,10 @@ function confirmSheet(p) {
     const b = $("#ok"); b.disabled = true;
     try {
       const name = $("#nm").value.trim(), phone = $("#ph").value.trim();
-      const r = await api("/book", { method: "POST", body: { service: p.sid, date: p.date, start: p.time, name, phone } });
+      const ph9 = phone.replace(/\D/g, "").length >= 9;
+      fieldErr($("#nm"), name.length < 2 ? L.eName : null); fieldErr($("#ph"), !ph9 ? (phone ? L.ePhone : L.eReqPhone) : null);
+      if (name.length < 2 || !ph9) { b.disabled = false; tg?.HapticFeedback?.notificationOccurred?.("error"); return; }
+      const r = await api("/book", { method: "POST", body: { service: p.sid, date: p.date, start: p.time, name, phone, ...(p.g ? { guests: p.g } : {}) } });
       if (phone) S.me.user.phone = phone; if (name) S.me.user.name = name;
       okHaptic(); sh.close();
       S.stack = S.stack.filter(x => x.view !== "book");
@@ -461,6 +520,7 @@ function confirmSheet(p) {
     } catch (e) {
       b.disabled = false;
       const msg = { taken: L.eTaken, mine: L.eMine, limit: L.eLimit, phone: L.ePhone }[e.code] || L.err;
+      if (e.code === "phone") fieldErr($("#ph"), L.ePhone);
       toast(msg);
       if (e.code === "taken") { sh.close(); p.time = null; loadSlots(p); }
     }
@@ -483,11 +543,14 @@ async function screenMy() {
   try { r = await api("/my"); } catch { app.innerHTML = `<div class="empty">${L.err}</div>`; return; }
   const today = S.me.today;
   const st = b => b.status === "cancelled_client" ? L.stCancC : b.status === "cancelled_venue" ? L.stCancV : L.stDone;
+  const tr = r.trust, tk = tr ? (tr.score >= 85 ? "ok" : tr.score >= 70 ? "warn" : "bad") : "";
   app.innerHTML = `<div class="top"><h1>${L.myTitle}</h1></div>
-  ${r.upcoming.length ? r.upcoming.map(b => `<div style="margin-bottom:14px">${ticket(b, b.service, b.date, b.start, today)}
+  ${tr ? `<button class="trustc" id="trB"><div class="sc tp ${tk}" style="margin:0">${tr.score}%</div><div style="flex:1"><b>${L.trustTitle}</b><div class="mu sm">${tr.blockedUntil ? L.trustBlocked(new Date(tr.blockedUntil).toLocaleDateString()) : tr.veryLow ? L.trustVeryLow : tr.low ? L.trustLow : L.trustSub}</div></div>${ic(EI.right, 18, 2)}</button>` : ""}
+  ${r.upcoming.length ? r.upcoming.map(b => `<div style="margin-bottom:14px">${b.waitConfirm ? `<span class="tp warn" style="margin:0 0 8px">${L.waitConfirm}</span>` : ""}${ticket(b, b.service, b.date, b.start, today)}
     <div style="display:flex;gap:8px;margin-top:8px"><button class="pill or" data-open="${b.venueId}">${esc(b.venue)} ${ic(EI.right, 14, 2.2)}</button>${b.canCancel ? `<button class="pill red" data-x="${b.id}">${L.cancel}</button>` : ""}</div></div>`).join("")
     : `<div class="empty"><div class="ic">${I.my.replace("<svg ", '<svg width="28" height="28" ')}</div><b>${L.myNone}</b>${L.myNoneSub}<div style="margin-top:18px"><button class="btn sm" style="margin:0 auto" onclick="setTab('find')">${L.findBtn}</button></div></div>`}
   ${r.history.length ? `<h3>${L.history}</h3>${r.history.map(b => `<div class="bk past"><div class="tm">${hm(b.start)}<small>${dd(b.date)}.${b.date.slice(5, 7)}</small></div><div><b>${esc(b.venue)}</b><div class="mu sm">${esc(b.service)} · ${st(b)}${b.reviewed ? " · ★ " + L.reviewedS : ""}</div>${b.canReview ? `<div class="acts"><button class="pill or" data-rate="${b.id}">★ ${L.rate}</button></div>` : ""}</div></div>`).join("")}` : ""}`;
+  if ($("#trB")) $("#trB").onclick = () => trustSheet(tr);
   document.querySelectorAll("[data-rate]").forEach(b => b.onclick = () => rateSheet(+b.dataset.rate));
   document.querySelectorAll("[data-open]").forEach(b => b.onclick = () => go("venue", { id: +b.dataset.open }));
   document.querySelectorAll("[data-x]").forEach(b => b.onclick = async () => {
@@ -542,18 +605,17 @@ async function screenPanel(p) {
   const week = v.upcoming.filter(x => x.date < addDays(v.today, 7)).reduce((a, x) => a + x.n, 0);
   app.innerHTML = `${S.stack.length > 1 ? backBtn() : '<div style="height:14px"></div>'}
   <div class="vhead">${avatar(v)}<div style="flex:1;min-width:0"><h2 style="font-size:22px">${esc(v.name)}</h2><div style="margin-top:6px;display:flex;gap:6px;align-items:center"><span class="badge ${v.active ? "live" : "off"}">${v.active ? L.accepting : L.pausedS}</span></div></div></div>
-  <div style="display:flex;gap:8px;margin-bottom:4px"><button class="pill or" id="shareV">${ic(EI.out, 15, 2.2)} ${L.share}</button><button class="pill" id="qrV">${L.qr}</button></div>
+  <div class="qbar"><button class="or" id="qrV">${ic(EI.qr, 17, 2.2)} ${L.qrShow}</button><button id="shareV">${ic(EI.share, 17, 2.2)} ${L.share}</button><button id="cpV">${ic(EI.copy, 17, 2.2)} ${L.linkShort}</button></div>
   <p class="sum"><span><b>${cnt[v.today] || 0}</b> ${L.statToday}</span><span><b>${week}</b> ${L.statWeek}</span><span><b>${v.services.length}</b> ${L.statSvc}</span></p>
   <div class="seg" style="margin-top:12px">${[["book", L.segBook], ["svc", L.segSvc], ["set", L.segSet]].map(([k, t]) => `<button class="${p.seg === k ? "on" : ""}" data-seg="${k}">${t}</button>`).join("")}</div>
-  <div id="seg"></div>`;
+  <div id="seg"></div><div style="height:150px"></div>`;
   document.querySelectorAll("[data-seg]").forEach(b => b.onclick = () => { p.seg = b.dataset.seg; haptic(); screenPanel(p); });
   $("#shareV").onclick = () => openLink("https://t.me/share/url?url=" + encodeURIComponent(v.link) + "&text=" + encodeURIComponent(v.name));
   $("#qrV").onclick = () => {
-    const sh = sheet(`<h2>${L.qr}</h2><img class="qr" src="${esc(v.qr)}" alt="QR"><p class="mu sm" style="text-align:center;word-break:break-all;margin-bottom:14px">${esc(v.link)}</p>
-      <button class="btn" id="cp">${L.copy}</button><div style="height:8px"></div><button class="btn line" id="card">${L.printCard}</button>`);
-    $("#cp").onclick = async () => { try { await navigator.clipboard.writeText(v.link); toast(L.copied); } catch { toast(v.link); } };
-    $("#card").onclick = () => openLink(v.card);
+    const sh = sheet(`<h2>${esc(v.name)}</h2>${venueShare(v)}`);
+    bindShare(sh.el, v);
   };
+  $("#cpV").onclick = async () => { haptic(); try { await navigator.clipboard.writeText(v.link); toast(L.copied); } catch { toast(v.link); } };
   if (p.seg === "book") segBook(p, cnt);
   else if (p.seg === "svc") segSvc(p);
   else segSet(p);
@@ -573,9 +635,16 @@ async function loadDay(p) {
     const r = await api(`/owner/v/${p.id}/day?date=${p.date}`);
     if (!$("#dl") || r.date !== p.date) return;
     $("#dl").innerHTML = r.bookings.length ? r.bookings.map(b => `<div class="bk"><div class="tm">${hm(b.start)}<small>${hm(b.end)}</small></div><div><b>${esc(b.service)}</b><div class="sm">${esc(b.name || L.client)}${b.phone ? ` · <span class="mu">${esc(b.phone)}</span>` : ""}</div>
-      <div class="acts">${b.phone ? `<a class="pill" href="tel:${esc(b.phone.replace(/[^\d+]/g, ""))}">${L.call}</a>` : ""}${b.username ? `<button class="pill" data-tgu="${esc(b.username)}">${L.write}</button>` : ""}${b.canCancel ? `<button class="pill red" data-ox="${b.id}">${L.cancel}</button>` : ""}</div></div></div>`).join("")
+      <div class="acts">${b.phone ? `<a class="pill" href="tel:${esc(b.phone.replace(/[^\d+]/g, ""))}">${L.call}</a>` : ""}${b.username ? `<button class="pill" data-tgu="${esc(b.username)}">${L.write}</button>` : ""}${b.waitConfirm && b.canCancel ? `<button class="pill or" data-ok="${b.id}">${L.confirmB}</button><button class="pill red" data-okn="${b.id}">${L.decline}</button>` : ""}${b.canMark && !b.came ? `<button class="pill" data-mk="${b.id}">${L.mark}</button>` : ""}${b.canCancel && !b.waitConfirm ? `<button class="pill red" data-ox="${b.id}">${L.cancel}</button>` : ""}</div>${clientCard(b.client)}${b.mark ? `<span class="tp ${b.mark.kind === "good" ? "ok" : "mu"}">${L.kind[b.mark.kind]}</span>` : b.came ? `<span class="tp ok">${L.kind.came}</span>` : ""}</div></div>`).join("")
       : `<div class="empty" style="padding:30px 10px"><div class="ic">${ic(r.open ? EI.cup : EI.moon, 28)}</div><b>${r.open ? L.dayEmpty : L.dayOff}</b></div>`;
     document.querySelectorAll("[data-tgu]").forEach(b => b.onclick = () => openLink("https://t.me/" + b.dataset.tgu));
+    const again = () => { p.reload = true; screenPanel(p); };
+    document.querySelectorAll("[data-ok],[data-okn]").forEach(b => b.onclick = async () => {
+      const yes = !!b.dataset.ok;
+      try { await api(`/owner/booking/${b.dataset.ok || b.dataset.okn}/confirm`, { method: "POST", body: { yes } }); toast(yes ? L.confirmed : L.declined); okHaptic(); again(); } catch { toast(L.err); }
+    });
+    document.querySelectorAll("[data-mk]").forEach(b => b.onclick = () => markSheet(+b.dataset.mk, again));
+    document.querySelectorAll("[data-cc]").forEach(b => b.onclick = () => { b.nextElementSibling.hidden = !b.nextElementSibling.hidden; });
     document.querySelectorAll("[data-ox]").forEach(b => b.onclick = async () => {
       if (!(await confirmBox(L.cancelQ))) return;
       try { await api(`/owner/booking/${b.dataset.ox}/cancel`, { method: "POST" }); toast(L.cancelled); haptic("medium"); p.reload = true; screenPanel(p); } catch { toast(L.err); }
@@ -625,7 +694,18 @@ function bindWeek(root, w) {
   });
 }
 const sel = (id, list, cur, label) => `<select class="in" id="${id}">${list.map(x => `<option value="${x}" ${+x === +cur ? "selected" : ""}>${label(x)}</option>`).join("")}</select>`;
-const catOpts = cur => S.me.cats.map(c => `<option value="${c}" ${c === cur ? "selected" : ""}>${esc(catName(c))}</option>`).join("");
+const catOpts = cur => `<option value="" ${!cur ? "selected" : ""} disabled>—</option>` + (S.me.allCats || []).map(c => `<option value="${c.k}" ${c.k === (OLDC[cur] || cur) ? "selected" : ""}>${esc(c[LANG])}</option>`).join("");
+// subcategory chips under a category select; returns a getter of the chosen keys
+function subPicker(el, cat, chosen) {
+  let on = new Set(chosen || []);
+  const draw = c => {
+    const list = (S.me.allCats || []).find(x => x.k === c)?.subs || [];
+    el.innerHTML = list.length ? `<p class="mu sm" style="margin:2px 2px 0">${L.subsSub}</p><div class="subs">${list.map(x => `<button type="button" class="chip ${on.has(x.k) ? "on" : ""}" data-sb="${x.k}">${esc(x[LANG])}</button>`).join("")}</div>` : "";
+    el.querySelectorAll("[data-sb]").forEach(b => b.onclick = () => { const k = b.dataset.sb; on.has(k) ? on.delete(k) : on.add(k); b.classList.toggle("on"); haptic(); });
+  };
+  draw(cat);
+  return { set: c => { on = new Set(); draw(c); }, get: () => [...on] };
+}
 
 function segSet(p) {
   const v = p.v, el = $("#seg");
@@ -635,11 +715,12 @@ function segSet(p) {
   <h3>${L.info}</h3><div class="card">
     <div class="rowx" style="margin-bottom:14px">${avatar(v)}<div style="display:flex;gap:6px"><button class="pill or" id="lgU">${L.logoUp}</button>${v.logo ? `<button class="pill" id="lgD">${L.logoDel}</button>` : ""}</div></div>
     <label class="f"><span>${L.name}</span><input class="in" id="fN" value="${esc(v.name)}" maxlength="60"></label>
-    <label class="f"><span>${L.cat}</span><select class="in" id="fC">${catOpts(v.category)}</select></label>
+    <label class="f"><span>${L.cat}</span><select class="in" id="fC">${catOpts(v.category)}</select></label><div id="fSb" style="margin:-4px 0 14px"></div>
     <div class="two"><label class="f"><span>${L.city}</span><input class="in" id="fT" value="${esc(v.city || "")}" maxlength="40"></label><label class="f"><span>${L.phone}</span><input class="in" id="fP" type="tel" value="${esc(v.phone || "")}" maxlength="20"></label></div>
     <label class="f"><span>${L.address}</span><input class="in" id="fA" value="${esc(v.address || "")}" maxlength="110"></label>
     <label class="f"><span>${L.desc}</span><textarea class="in" id="fD" maxlength="300">${esc(v.description || "")}</textarea></label>
     <button class="btn ink" id="svI">${L.save}</button></div>
+  <h3>${L.point}</h3><div id="fMap"></div>
   <h3>${L.week}</h3><div class="card"><div id="wk">${weekEditor(w)}</div>
     <div class="day brkrow" style="border-top:1px solid var(--line);padding-top:12px;margin-top:2px"><b>${L.brk}</b><div class="hrs" id="brkH">${v.breakStart != null ? `<input class="in" type="time" id="bA" value="${hm(v.breakStart)}"><span class="mu">–</span><input class="in" type="time" id="bB" value="${hm(v.breakEnd)}">` : `<span class="mu sm">—</span>`}</div><button class="sw ${v.breakStart != null ? "on" : ""}" id="brkS" type="button" aria-label="${L.brk}"></button></div>
     <div style="height:14px"></div><button class="btn ink" id="svW">${L.save}</button></div>
@@ -656,7 +737,15 @@ function segSet(p) {
     try { const r = await api("/owner/v/" + v.id, { method: "PUT", body }); Object.assign(v, r.venue); okHaptic(); toast(r.clash ? L.clash(r.clash) : msg); return true; }
     catch (e) { toast(e.code === "phone" ? L.ePhone : e.code === "name" ? L.name : L.err); return false; }
   };
-  $("#svI").onclick = () => put({ name: $("#fN").value, category: $("#fC").value, city: $("#fT").value, address: $("#fA").value, phone: $("#fP").value, description: $("#fD").value });
+  const fsb = subPicker($("#fSb"), OLDC[v.category] || v.category, v.subs); $("#fC").onchange = () => fsb.set($("#fC").value);
+  $("#svI").onclick = () => {
+    const nm = $("#fN").value.trim(), ph = $("#fP").value.trim(), badPh = ph && ph.replace(/\D/g, "").length < 9;
+    fieldErr($("#fN"), nm.length < 2 ? L.eReqName : null); fieldErr($("#fC"), !$("#fC").value ? L.catNeed : null); fieldErr($("#fP"), badPh ? L.ePhone : null);
+    if (nm.length < 2 || !$("#fC").value || badPh) { toast(L.eFixAbove); return; }
+    put({ name: $("#fN").value, category: $("#fC").value, subs: fsb.get(), city: $("#fT").value, address: $("#fA").value, phone: $("#fP").value, description: $("#fD").value });
+  };
+  const pt = { lat: v.lat ?? null, lng: v.lng ?? null };
+  mapPick($("#fMap"), pt, (g, auto) => { if (auto) return; if (g.address) $("#fA").value = g.address; if (g.city) $("#fT").value = g.city; toast(L.save + " ↑"); }, c => put({ lat: c.lat, lng: c.lng }));
   bindWeek($("#wk"), w);
   let brk = v.breakStart != null ? [v.breakStart, v.breakEnd] : null;
   const drawBrk = () => { $("#brkH").innerHTML = brk ? `<input class="in" type="time" id="bA" value="${hm(brk[0])}"><span class="mu">–</span><input class="in" type="time" id="bB" value="${hm(brk[1])}">` : `<span class="mu sm">—</span>`; $("#brkS").classList.toggle("on", !!brk); if (brk) { $("#bA").onchange = e => brk[0] = toMin(e.target.value) ?? brk[0]; $("#bB").onchange = e => brk[1] = toMin(e.target.value) ?? brk[1]; } };
@@ -689,47 +778,209 @@ async function shrink(file, max) {
   return new Promise(r => c.toBlob(r, "image/jpeg", 0.88));
 }
 
+// ---------- reliability
+function clientCard(cl) {
+  if (!cl) return "";
+  const cnt = cl.counts || {}, fresh = !Object.keys(cnt).length, k = fresh ? "mu" : cl.score >= 85 ? "ok" : cl.score >= 70 ? "warn" : "bad";
+  const bad = ["noshow", "late", "late_cancel", "conflict"].filter(x => cnt[x]).map(x => `${L.kind[x]} ${cnt[x]}`).join(", ");
+  return `<div><button class="tp ${k}" data-cc style="border:0">${fresh ? L.clientNew : L.clientTrust(cl.score)}${bad ? " · " + esc(bad) : ""}</button><div class="notes" hidden>${(cl.notes || []).map(n => `<div><b>${L.kind[n.kind]}</b>${n.text ? " — " + esc(n.text) : ""}</div>`).join("") || L.trustNone}</div></div>`;
+}
+function markSheet(id, after) {
+  const KS = ["came", "good", "late", "noshow", "conflict"];
+  let kind = null;
+  const sh = sheet(`<h2>${L.markTitle}</h2><div class="subs">${KS.map(k => `<button class="chip" data-k="${k}">${L.kind[k]}</button>`).join("")}</div>
+    <textarea class="in" id="mkT" maxlength="200" placeholder="${L.markText}" style="margin-top:12px;min-height:80px"></textarea><button class="btn" id="mkGo" style="margin-top:12px">${L.mark}</button>`);
+  sh.el.querySelectorAll("[data-k]").forEach(b => b.onclick = () => { kind = b.dataset.k; sh.el.querySelectorAll("[data-k]").forEach(x => x.classList.toggle("on", x === b)); haptic(); });
+  sh.el.querySelector("#mkGo").onclick = async () => {
+    const text = sh.el.querySelector("#mkT").value.trim();
+    if (!kind) return; if (kind === "conflict" && text.length < 3) return toast(L.markTextReq);
+    try { await api(`/owner/booking/${id}/mark`, { method: "POST", body: { kind, text: text || null } }); toast(L.marked); okHaptic(); sh.close(); after(); } catch { toast(L.err); }
+  };
+}
+function trustSheet(tr) {
+  const sh = sheet(`<h2>${L.trustTitle} · ${tr.score}%</h2><p class="mu sm" style="margin:0 0 12px">${L.trustSub}</p>
+    ${tr.marks.length ? tr.marks.map(m => `<div class="bk"><div class="tm" style="color:${m.delta > 0 ? "var(--ok)" : "var(--bad)"}">${m.delta > 0 ? "+" : ""}${m.delta}</div><div><b>${L.kind[m.kind] || m.kind}</b><div class="mu sm">${esc(m.venue)} · ${new Date(m.created).toLocaleDateString()}</div>
+      ${m.disputed ? `<span class="tp mu">${L.disputed}</span>` : m.canDispute ? `<div class="acts"><button class="pill" data-dp="${m.id}">${L.dispute}</button></div>` : ""}</div></div>`).join("") : `<p class="mu">${L.trustNone}</p>`}`);
+  sh.el.querySelectorAll("[data-dp]").forEach(b => b.onclick = async () => {
+    const text = prompt(L.disputeQ); if (!text || text.trim().length < 3) return;
+    try { await api(`/me/marks/${b.dataset.dp}/dispute`, { method: "POST", body: { text: text.trim() } }); toast(L.disputeSent); sh.close(); screenMy(); } catch { toast(L.err); }
+  });
+}
+
+
+// red field + text under it; cleared on input
+function fieldErr(inp, msg) {
+  const f = inp.closest(".f") || inp.parentElement;
+  inp.classList.toggle("bad", !!msg); f.classList.toggle("bad", !!msg);
+  f.querySelector(".ferr")?.remove();
+  if (msg) { f.insertAdjacentHTML("beforeend", `<span class="ferr">⚠ ${esc(msg)}</span>`); inp.addEventListener("input", () => fieldErr(inp, null), { once: true }); inp.addEventListener("change", () => fieldErr(inp, null), { once: true }); }
+}
+function boxErr(el, msg) {
+  el.classList.toggle("boxbad", !!msg);
+  el.nextElementSibling?.classList.contains("ferr") && el.nextElementSibling.remove();
+  if (msg) el.insertAdjacentHTML("afterend", `<span class="ferr">⚠ ${esc(msg)}</span>`);
+}
+// OpenStreetMap straight from the browser when our server has no address
+const nomi = p => fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&lat=${p.lat}&lon=${p.lng}&accept-language=${LANG},ru,en`).then(r => r.json()).then(d => {
+  const a = d.address || {}, mah = /махалл|mahall/i.test(a.city || "") ? a.city : null, street = a.road || a.pedestrian || a.footway || a.neighbourhood || a.quarter || mah || a.suburb || null;
+  return { address: street ? [street, a.house_number].filter(Boolean).join(", ") : null, city: (mah ? null : a.city) || a.town || a.state || (a["ISO3166-2-lvl4"] === "UZ-TK" ? (LANG === "uz" ? "Toshkent" : "Ташкент") : null), place: d.name && d.name !== street ? d.name : null };
+}).catch(() => ({}));
+let mlReady = null;
+const loadML = () => mlReady ??= new Promise((ok, no) => {
+  const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.css"; document.head.append(l);
+  const s = document.createElement("script"); s.src = "https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.js"; s.onload = ok; s.onerror = () => { mlReady = null; no(); }; document.head.append(s);
+});
+function getLoc(done, fail) {
+  const lm = tg?.LocationManager;
+  const geo = () => navigator.geolocation ? navigator.geolocation.getCurrentPosition(x => done(x.coords.latitude, x.coords.longitude), fail, { enableHighAccuracy: true, timeout: 15000 }) : fail();
+  if (lm && lm.init) lm.init(() => { if (lm.isLocationAvailable) lm.getLocation(x => x ? done(x.latitude, x.longitude) : fail()); else geo(); }); else geo();
+}
+// pin in the centre, the map moves under it; "yes, it's here" saves the point; links in the map never open
+function mapPick(root, d, onAddr, onSave) {
+  root.innerHTML = `<p class="mu sm" style="margin:0 2px 10px">${L.pointHint}</p><div class="pmap" id="pm"><div class="m" id="pmm"></div><div class="pc"><b></b><i></i></div><button class="loc" id="pml" type="button" aria-label="${L.myLoc}">📍</button></div>
+    <div class="card" style="margin-top:10px"><div class="mu sm" id="pma" style="margin-bottom:10px">…</div><button class="pill or" id="pmu" style="display:none;margin-bottom:10px">${L.addrUse}</button><div id="pmb"></div></div>`;
+  let cur = d.lat != null ? { lat: d.lat, lng: d.lng } : null, geo = null, seq = 0, map = null, me = null;
+  const same = () => d.lat != null && cur && Math.abs(d.lat - cur.lat) < 2e-5 && Math.abs(d.lng - cur.lng) < 2e-5;
+  const drawB = () => {
+    $("#pmb").innerHTML = same() ? `<div class="tp ok" style="display:flex;justify-content:center;height:44px;align-items:center;margin:0;font-size:15px">${L.pointOk}</div>`
+      : `<button class="btn" id="pmy" ${cur ? "" : "disabled"}>${L.pointHere}</button>${d.lat != null ? `<p class="sm" style="color:var(--warn);text-align:center;margin:8px 0 0">${L.pointMoved}</p>` : ""}`;
+    if ($("#pmy")) $("#pmy").onclick = async () => { if (onSave && !(await onSave(cur))) return; d.lat = cur.lat; d.lng = cur.lng; okHaptic(); boxErr($("#pm"), null); drawB(); };
+  };
+  const addr = () => {
+    const n = ++seq; $("#pma").textContent = L.addrLoading; $("#pmu").style.display = "none";
+    clearTimeout(addr.t); addr.t = setTimeout(() => api(`/geo?lat=${cur.lat}&lng=${cur.lng}&lang=${LANG}`).catch(() => ({})).then(r => r.address || r.city ? r : nomi(cur)).then(r => {
+      if (n !== seq || !$("#pma")) return; geo = r;
+      $("#pma").textContent = [r.address, r.city].filter(Boolean).join(", ") || r.place || L.addrNone;
+      if (onAddr && r.address) $("#pmu").style.display = "";
+      if (onAddr && (r.address || r.city) && onAddr(r, true) === true) $("#pmu").style.display = "none";
+    }).catch(() => { if (n === seq && $("#pma")) $("#pma").textContent = L.addrNone; }), 600);
+  };
+  $("#pmu").onclick = () => { onAddr(geo); haptic(); };
+  const showMe = (lat, lng, fly) => { if (!map) return; me?.remove(); const e = document.createElement("div"); e.className = "me"; me = new maplibregl.Marker({ element: e }).setLngLat([lng, lat]).addTo(map); if (fly) map.flyTo({ center: [lng, lat], zoom: Math.max(map.getZoom(), 16) }); };
+  $("#pml").onclick = () => getLoc((lat, lng) => showMe(lat, lng, true), () => toast(L.locNo));
+  drawB();
+  loadML().then(() => {
+    if (!$("#pmm")) return;
+    const dark = document.documentElement.classList.contains("dark") || document.body.classList.contains("dark");
+    const c0 = cur || { lat: 41.3111, lng: 69.2797 };
+    map = new maplibregl.Map({ container: "pmm", style: `https://tiles.openfreemap.org/styles/${dark ? "dark" : "positron"}`, center: [c0.lng, c0.lat], zoom: cur ? 16 : 12, attributionControl: false });
+    map.addControl(new maplibregl.AttributionControl({ compact: false }), "bottom-left");
+    $("#pmm").addEventListener("click", e => { if (e.target.closest("a")) { e.preventDefault(); e.stopPropagation(); } }, true);
+    map.on("movestart", () => $("#pm")?.classList.add("mv"));
+    map.on("moveend", () => { $("#pm")?.classList.remove("mv"); const c = map.getCenter(); cur = { lat: +c.lat.toFixed(6), lng: +c.lng.toFixed(6) }; if ($("#pmb")) { drawB(); addr(); } });
+    map.on("click", e => map.flyTo({ center: e.lngLat, zoom: Math.max(map.getZoom(), 16) }));
+    map.on("load", () => { const c = map.getCenter(); cur = { lat: +c.lat.toFixed(6), lng: +c.lng.toFixed(6) }; drawB(); addr(); if (d.lat == null) getLoc((lat, lng) => showMe(lat, lng, true), () => {}); });
+  }).catch(() => { if ($("#pmm")) $("#pmm").innerHTML = `<div class="empty" style="padding-top:110px">${L.mapFail}</div>`; });
+}
+function venueShare(v) {
+  return `<img class="qbig" src="${esc(v.qr)}" alt="QR"><p class="mu sm" style="text-align:center;word-break:break-all;margin:0">${esc(v.link)}</p>
+  <div class="acts3"><button data-sh="cp">${ic(EI.copy, 20, 2)}<span>${L.copy}</span></button><button data-sh="share">${ic(EI.share, 20, 2)}<span>${L.share}</span></button>${v.card ? `<button data-sh="card">${ic(EI.print, 20, 2)}<span>${L.printCard}</span></button>` : ""}</div>`;
+}
+function bindShare(root, v) {
+  root.querySelectorAll("[data-sh]").forEach(b => b.onclick = async () => {
+    haptic();
+    if (b.dataset.sh === "cp") { try { await navigator.clipboard.writeText(v.link); toast(L.copied); } catch { toast(v.link); } }
+    else if (b.dataset.sh === "share") openLink("https://t.me/share/url?url=" + encodeURIComponent(v.link) + "&text=" + encodeURIComponent(v.name));
+    else openLink(v.card);
+  });
+}
+
 // ---------- owner: registration
 function screenReg(p) {
-  p.d ??= { name: "", category: "barber", city: "", address: "", phone: "", description: "", capacity: 1, week: { 1: [540, 1080], 2: [540, 1080], 3: [540, 1080], 4: [540, 1080], 5: [540, 1080], 6: [600, 1080], 0: null }, services: [{ name: "", duration: 30, price: 0 }] };
-  const d = p.d;
-  app.innerHTML = backBtn() + `<h1 style="margin:4px 2px 4px">${L.regTitle}</h1>
-  <h3>${L.info}</h3><div class="card">
-    <label class="f"><span>${L.name}</span><input class="in" id="gN" value="${esc(d.name)}" maxlength="60" placeholder="Barber Bro"></label>
-    <label class="f"><span>${L.cat}</span><select class="in" id="gC">${catOpts(d.category)}</select></label>
-    <div class="two"><label class="f"><span>${L.city}</span><input class="in" id="gT" value="${esc(d.city)}" maxlength="40" placeholder="Toshkent"></label><label class="f"><span>${L.phone}</span><input class="in" id="gP" type="tel" value="${esc(d.phone)}" maxlength="20" placeholder="+998"></label></div>
+  p.d ??= { name: "", category: "", subs: [], lat: null, lng: null, city: LANG === "uz" ? "Toshkent" : "Ташкент", address: "", phone: S.me.user.phone || "", description: "", capacity: 1, week: { 1: [540, 1080], 2: [540, 1080], 3: [540, 1080], 4: [540, 1080], 5: [540, 1080], 6: [600, 1080], 0: null }, services: [{ name: "", duration: 30, price: 0 }] };
+  p.step ??= 1;
+  const d = p.d, N = 4;
+  if (p.done) {
+    const v = p.done;
+    app.innerHTML = `<div style="text-align:center;margin:26px 0 18px"><div style="width:64px;height:64px;border-radius:50%;background:var(--oks);color:var(--ok);font-size:32px;line-height:64px;margin:0 auto 12px">✓</div>
+      <h1 style="margin:0">${L.created}</h1><p class="mu" style="margin:6px 0 0">${L.createdSub}</p></div>
+      <div class="card">${venueShare(v)}</div><div style="height:90px"></div><div class="bar"><button class="btn" id="gOpen">${L.readyOpen} →</button></div>`;
+    bindShare(app, v);
+    $("#gOpen").onclick = () => { S.ownListSeen = false; S.tab = "own"; S.stack = [{ view: "panel", params: { id: v.id, seg: "book" } }]; render(); };
+    return;
+  }
+  const st = p.step;
+  let body = "";
+  if (st === 1) body = `<div class="card"><label class="f"><span>${L.name}</span><input class="in" id="gN" value="${esc(d.name)}" maxlength="60" placeholder="Barber Bro"></label>
+    <label class="f" style="margin:0"><span>${L.cat}</span><select class="in" id="gC">${catOpts(d.category)}</select></label><div id="gSb" style="margin:10px 0 0"></div></div>`;
+  else if (st === 2) body = `<div id="gMap"></div><div class="card" style="margin-top:12px">
+    <div class="two"><label class="f"><span>${L.city}</span><input class="in" id="gT" value="${esc(d.city)}" maxlength="40" placeholder="Toshkent"></label><label class="f"><span>${L.phone}</span><input class="in" id="gP" type="tel" value="${esc(d.phone)}" maxlength="20" placeholder="+998 90 123 45 67"></label></div>
     <label class="f"><span>${L.address}</span><input class="in" id="gA" value="${esc(d.address)}" maxlength="110"></label>
-    <label class="f" style="margin:0"><span>${L.desc}</span><textarea class="in" id="gD" maxlength="300">${esc(d.description)}</textarea></label></div>
-  <h3>${L.regSvc}</h3><p class="mu sm" style="margin:-4px 2px 10px">${L.regSvcHint}</p><div id="gS"></div>
-  <button class="btn ghost" id="gAdd" style="margin-top:8px">${L.addSvc}</button>
-  <h3>${L.week}</h3><div class="card"><div id="gW">${weekEditor(d.week)}</div></div>
-  <h3>${L.rules}</h3><div class="card"><div class="rowx"><span>${L.cap}</span><div class="step"><button id="gM">−</button><b id="gV">${d.capacity}</b><button id="gPl">+</button></div></div></div>
-  <div style="height:16px"></div>
-  <div class="bar"><button class="btn" id="gGo">${L.create}</button></div>`;
-  const sync = () => { d.name = $("#gN").value; d.category = $("#gC").value; d.city = $("#gT").value; d.address = $("#gA").value; d.phone = $("#gP").value; d.description = $("#gD").value; };
-  const drawS = () => {
-    $("#gS").innerHTML = d.services.map((s, i) => `<div class="card" data-i="${i}" style="padding:14px 14px 4px"><label class="f"><span>${L.svcName}</span><input class="in" data-k="name" value="${esc(s.name)}" maxlength="60"></label>
-      <div class="two"><label class="f"><span>${L.svcDur}</span><select class="in" data-k="duration">${DURS.map(x => `<option value="${x}" ${x === s.duration ? "selected" : ""}>${dur(x)}</option>`).join("")}</select></label><label class="f"><span>${L.svcPrice}</span><input class="in" data-k="price" inputmode="numeric" value="${s.price ? money(s.price) : ""}" placeholder="50 000"></label></div>
-      ${d.services.length > 1 ? `<button class="btn red" data-rm="${i}" style="height:36px;margin:-4px 0 8px">${L.del}</button>` : ""}</div>`).join("");
-    $("#gS").querySelectorAll("[data-i]").forEach(c => c.querySelectorAll("[data-k]").forEach(inp => inp.oninput = inp.onchange = () => { const s = d.services[+c.dataset.i]; s[inp.dataset.k] = inp.dataset.k === "name" ? inp.value : +inp.value.replace(/\D/g, "") || 0; }));
-    $("#gS").querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { d.services.splice(+b.dataset.rm, 1); drawS(); });
+    <label class="f" style="margin:0"><span>${L.desc}</span><textarea class="in" id="gD" maxlength="300">${esc(d.description)}</textarea></label></div>`;
+  else if (st === 3) body = `<p class="mu sm" style="margin:0 2px 10px">${L.regSvcHint}</p><div id="gS"></div><button class="btn ghost" id="gAdd" style="margin-top:8px">${L.addSvc}</button>
+    <h3>${L.rules}</h3><div class="card"><div class="rowx"><span>${L.cap}</span><div class="step"><button id="gM">−</button><b id="gV">${d.capacity}</b><button id="gPl">+</button></div></div></div>`;
+  else body = `<div class="card" id="gWc"><div id="gW">${weekEditor(d.week)}</div></div>`;
+  app.innerHTML = backBtn() + `<div class="prog">${Array.from({ length: N }, (_, i) => `<i class="${i < st ? "on" : ""}"></i>`).join("")}</div>
+  <p class="mu sm" style="margin:0 2px">${L.stepN(st, N)}</p><h1 style="margin:2px 2px 14px">${L.stepNames[st - 1]}</h1>${body}
+  <div style="height:90px"></div>
+  <div class="bar" style="display:flex;gap:10px">${st > 1 ? `<button class="btn line" id="gPrev" style="width:auto;padding:0 18px;white-space:nowrap;flex:none">${L.prevStep}</button>` : ""}<button class="btn" id="gGo">${st < N ? L.next : L.create}</button></div>`;
+
+  let gsb = null;
+  if (st === 1) { gsb = subPicker($("#gSb"), d.category, d.subs); $("#gC").onchange = () => { d.subs = []; gsb.set($("#gC").value); fieldErr($("#gC"), null); }; }
+  if (st === 2) {
+    // the map fills the address and city itself, but never over what the owner typed
+    p.auto ??= {};
+    mapPick($("#gMap"), d, (g, auto) => {
+      const a = $("#gA"), t = $("#gT"); if (!a) return;
+      const okA = g.address && (!auto || !a.value.trim() || a.value === p.auto.address);
+      if (okA) { a.value = g.address; d.address = g.address; }
+      if (g.city && (!auto || !t.value.trim() || t.value === p.auto.city || t.value === (LANG === "uz" ? "Toshkent" : "Ташкент"))) { t.value = g.city; d.city = g.city; }
+      p.auto = { address: g.address || p.auto.address, city: g.city || p.auto.city };
+      return !!okA || !g.address;
+    });
+  }
+  if (st === 3) {
+    const drawS = () => {
+      $("#gS").innerHTML = d.services.map((s, i) => `<div class="card" data-i="${i}" style="padding:14px 14px 4px"><label class="f"><span>${L.svcName}</span><input class="in" data-k="name" value="${esc(s.name)}" maxlength="60"></label>
+        <div class="two"><label class="f"><span>${L.svcDur}</span><select class="in" data-k="duration">${DURS.map(x => `<option value="${x}" ${x === s.duration ? "selected" : ""}>${dur(x)}</option>`).join("")}</select></label><label class="f"><span>${L.svcPrice}</span><input class="in" data-k="price" inputmode="numeric" value="${s.price ? money(s.price) : ""}" placeholder="50 000"></label></div>
+        ${d.services.length > 1 ? `<button class="btn red" data-rm="${i}" style="height:36px;margin:-4px 0 8px">${L.del}</button>` : ""}</div>`).join("");
+      $("#gS").querySelectorAll("[data-i]").forEach(c => c.querySelectorAll("[data-k]").forEach(inp => inp.oninput = inp.onchange = () => { const s = d.services[+c.dataset.i]; s[inp.dataset.k] = inp.dataset.k === "name" ? inp.value : +inp.value.replace(/\D/g, "") || 0; }));
+      $("#gS").querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { d.services.splice(+b.dataset.rm, 1); drawS(); });
+    };
+    drawS();
+    $("#gAdd").onclick = () => { d.services.push({ name: "", duration: 30, price: 0 }); drawS(); $("#gS").lastElementChild.querySelector("input").focus(); };
+    $("#gM").onclick = () => { d.capacity = Math.max(1, d.capacity - 1); $("#gV").textContent = d.capacity; haptic(); };
+    $("#gPl").onclick = () => { d.capacity = Math.min(50, d.capacity + 1); $("#gV").textContent = d.capacity; haptic(); };
+  }
+  if (st === 4) bindWeek($("#gW"), d.week);
+
+  const sync = () => {
+    if (st === 1) { d.name = $("#gN").value; d.category = $("#gC").value; d.subs = gsb.get(); }
+    if (st === 2) { d.city = $("#gT").value; d.address = $("#gA").value; d.phone = $("#gP").value; d.description = $("#gD").value; }
   };
-  drawS();
-  $("#gAdd").onclick = () => { d.services.push({ name: "", duration: 30, price: 0 }); drawS(); $("#gS").lastElementChild.querySelector("input").focus(); };
-  bindWeek($("#gW"), d.week);
-  $("#gM").onclick = () => { d.capacity = Math.max(1, d.capacity - 1); $("#gV").textContent = d.capacity; haptic(); };
-  $("#gPl").onclick = () => { d.capacity = Math.min(50, d.capacity + 1); $("#gV").textContent = d.capacity; haptic(); };
+  const normPh = x => { const n = String(x || "").replace(/\D/g, ""); return n.length >= 9 && n.length <= 15; };
+  // marks the step's errors on the screen; true when the step is fine
+  const check = () => {
+    let bad = false;
+    const mark = (el, msg, box) => { if (msg) bad = true; (box ? boxErr : fieldErr)(el, msg); };
+    if (st === 1) { mark($("#gN"), d.name.trim().length < 2 ? L.eReqName : null); mark($("#gC"), !d.category ? L.catNeed : null); }
+    if (st === 2) { mark($("#pm"), d.lat == null ? L.pointNeed.split(".")[0] : null, true); mark($("#gP"), !normPh(d.phone) ? (d.phone.trim() ? L.ePhone : L.eReqPhone) : null); }
+    if (st === 3) {
+      const ok = d.services.some(s => s.name.trim().length >= 2);
+      $("#gS").querySelectorAll("[data-i]").forEach(c => mark(c.querySelector('[data-k="name"]'), !ok && d.services[+c.dataset.i].name.trim().length < 2 ? L.eReqSvc : null));
+    }
+    if (st === 4) mark($("#gWc"), !Object.values(d.week).some(Boolean) ? L.eReqWeek : null, true);
+    if (bad) { tg?.HapticFeedback?.notificationOccurred?.("error"); toast(L.eFixAbove); (app.querySelector(".bad, .boxbad"))?.scrollIntoView({ behavior: "smooth", block: "center" }); }
+    return !bad;
+  };
+  if ($("#gPrev")) $("#gPrev").onclick = () => { sync(); p.step--; render(); window.scrollTo(0, 0); };
   $("#gGo").onclick = async () => {
     sync();
+    if (!check()) return;
+    if (st < N) { p.step++; haptic(); render(); window.scrollTo(0, 0); return; }
     const services = d.services.filter(s => s.name.trim().length >= 2);
-    if (d.name.trim().length < 2 || !services.length) return toast(L.need);
     const b = $("#gGo"); b.disabled = true;
     try {
       const r = await api("/owner/venues", { method: "POST", body: { ...d, services } });
-      okHaptic(); S.ownListSeen = false; S.tab = "own";
-      S.stack = [{ view: "panel", params: { id: r.id, seg: "book" } }];
-      render(); toast(L.created);
-    } catch (e) { b.disabled = false; toast(e.code === "phone" ? L.ePhone : e.code === "max" ? "max 5" : L.err); }
+      okHaptic();
+      let v = { id: r.id, name: d.name };
+      try { const x = (await api("/owner/v/" + r.id)).venue; v = { id: r.id, name: x.name, link: x.link, qr: x.qr, card: x.card }; } catch {}
+      p.done = v; render(); window.scrollTo(0, 0);
+    } catch (e) {
+      b.disabled = false;
+      toast(e.code === "phone" ? L.ePhone : e.code === "max" ? "max 5" : e.code === "point" ? L.pointNeed : e.code === "category" ? L.catNeed : L.err);
+      if (e.code === "phone" || e.code === "point") { p.step = 2; render(); } else if (e.code === "category") { p.step = 1; render(); }
+    }
   };
 }
 

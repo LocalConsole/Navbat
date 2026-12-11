@@ -23,7 +23,7 @@ function Bar({ state, emitter, navigateToTab, navigation }) {
         return (
           <Press key={r.key} onPress={() => { if (on) return; const ev = emitter?.emit({ type: "tabPress", target: r.key, canPreventDefault: true }); if (ev?.defaultPrevented) return; navigateToTab ? navigateToTab(r.key) : navigation?.navigate(r.name); }} style={{ flex: 1, height: 56, borderRadius: 20, alignItems: "center", justifyContent: "center", gap: 3 }} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={label}>
             <View>
-              <Icon name={icon} size={21} color={on ? c.or : c.mu} />
+              <Icon name={icon} size={21} color={on ? c.orT : c.mu} />
               {r.name === "more" && unread ? <View style={{ position: "absolute", top: -3, right: -6, width: 9, height: 9, borderRadius: 5, backgroundColor: c.or, borderWidth: 2, borderColor: c.card }} /> : null}
             </View>
             <Txt w={on ? "b" : "m"} size={11.5} color={on ? c.oink : c.mu} lines={1}>{label}</Txt>

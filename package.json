@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev --local --test-scheduled",
-    "test": "node --test test/unit.test.mjs test/app-lib.test.mjs",
+    "test": "node --test test/unit.test.mjs test/app-lib.test.mjs test/cats-trust.test.mjs",
     "db:local": "wrangler d1 execute navbat-bot --local --file=schema.sql",
     "db:remote": "wrangler d1 execute navbat-bot --remote --file=schema.sql",
     "token": "wrangler secret put BOT_TOKEN",

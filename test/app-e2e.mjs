@@ -5,6 +5,7 @@ import http from "node:http";
 import assert from "node:assert/strict";
 import { execSync } from "node:child_process";
 
+const RUN = "op" + Date.now().toString(36);
 const WORKER = process.env.WORKER || "http://127.0.0.1:8787";
 const PERSIST = process.env.PERSIST;
 const calls = [];
@@ -58,9 +59,13 @@ console.log("✔ register (16+ and consent), session token");
 
 // ---- an app owner creates a venue with a map point (phone required)
 const week = { 0: [0, 1440], 1: [0, 1440], 2: [0, 1440], 3: [0, 1440], 4: [0, 1440], 5: [0, 1440], 6: [0, 1440] };
-r = await api(O.token, "POST", "/owner/venues", { name: "App Barber", category: "barber", city: "Ташкент", week, services: [{ name: "Стрижка", duration: 30, price: 50000 }] });
+r = await api(O.token, "POST", "/owner/venues", { name: "App Barber", category: "other", city: "Ташкент", phone: "+998901112233", lat: 41.3, lng: 69.2, week, services: [{ name: "Стрижка", duration: 30, price: 50000 }] });
+assert.equal(r.status, 400); assert.equal(r.error, "category");   // 1.0.2: no "other"
+r = await api(O.token, "POST", "/owner/venues", { name: "App Barber", category: "beauty", city: "Ташкент", phone: "+998901112233", week, services: [{ name: "Стрижка", duration: 30, price: 50000 }] });
+assert.equal(r.status, 400); assert.equal(r.error, "point");      // 1.0.2: a point is required
+r = await api(O.token, "POST", "/owner/venues", { name: "App Barber", category: "beauty", city: "Ташкент", lat: 41.3, lng: 69.2, week, services: [{ name: "Стрижка", duration: 30, price: 50000 }] });
 assert.equal(r.status, 400); assert.equal(r.error, "phone");
-r = await api(O.token, "POST", "/owner/venues", { name: "App Barber", category: "barber", city: "Ташкент", phone: "+998901112233", lat: 41.3111, lng: 69.2797, week,
+r = await api(O.token, "POST", "/owner/venues", { name: "App Barber", category: "beauty", subs: ["barber", "nope"], city: "Ташкент", phone: "+998901112233", lat: 41.3111, lng: 69.2797, week,
   services: [{ name: "Стрижка", duration: 30, price: 50000 }] });
 assert.equal(r.ok, true); const VID = r.id;
 await api(O.token, "PUT", `/owner/v/${VID}`, { lead: 0 });
@@ -93,12 +98,12 @@ console.log("✔ booking with phone, owner inbox, no review before the visit");
 // ---- offline queue: the same op twice runs once
 const slots2 = (await api(C.token, "GET", `/slots?service=${svc}&date=${day}`)).slots;
 const opBody = { service: svc, date: day, start: slots2.at(-1) };
-r = await api(C.token, "POST", "/app/ops", { ops: [{ id: "op-book-0002", method: "POST", path: "/book", body: opBody }, { id: "op-book-0002", method: "POST", path: "/book", body: opBody },
-  { id: "op-bad-00001", method: "POST", path: "/app/delete", body: { confirm: true } }] });
+r = await api(C.token, "POST", "/app/ops", { ops: [{ id: RUN + "-book-0002", method: "POST", path: "/book", body: opBody }, { id: RUN + "-book-0002", method: "POST", path: "/book", body: opBody },
+  { id: RUN + "-bad-00001", method: "POST", path: "/app/delete", body: { confirm: true } }] });
 assert.equal(r.results[0].status, 200); assert.equal(r.results[1].repeat, true); assert.equal(r.results[1].body.id, r.results[0].body.id);
 assert.equal(r.results[2].status, 400, "only whitelisted paths in the queue");
 const OPB = r.results[0].body.id;
-r = await api(C.token, "POST", "/app/ops", { ops: [{ id: "op-cancel-001", method: "POST", path: `/my/${OPB}/cancel` }] }); assert.equal(r.results[0].status, 200);
+r = await api(C.token, "POST", "/app/ops", { ops: [{ id: RUN + "-cancel-001", method: "POST", path: `/my/${OPB}/cancel` }] }); assert.equal(r.results[0].status, 200);
 console.log("✔ offline queue (idempotent, whitelisted)");
 
 // ---- rating after the visit, owner reply

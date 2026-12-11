@@ -1,12 +1,13 @@
 // More: notifications, language, theme, recovery code, Telegram link, policy, delete everything.
 import React, { useState } from "react";
-import { Alert, Linking, View } from "react-native";
+import { Alert, View } from "react-native";
 import { router } from "expo-router";
 import * as Clipboard from "expo-clipboard";
 import { useApp } from "../../lib/store";
 import { useTheme } from "../../lib/theme";
-import { api, siteUrl, VERSION } from "../../lib/api";
-import { Btn, Card, Divider, Field, H1, Icon, Label, Row, Screen, Seg, Sheet, Txt, haptic } from "../../components/ui";
+import { api, VERSION } from "../../lib/api";
+import { openDoc, openTelegram, openTgLink } from "../../lib/links";
+import { Btn, Card, Divider, Field, H1, Icon, Label, Row, Screen, Seg, Sheet, Txt, haptic , TAB_SPACE } from "../../components/ui";
 import { Appear } from "../../components/motion";
 
 export default function More() {
@@ -22,7 +23,7 @@ export default function More() {
     setBusy(false);
   };
   const tgStart = async () => {
-    try { const r = await api("/app/link/start", { method: "POST" }); if (r.url) Linking.openURL(r.url); } catch (e) { toast(e.code === "net" ? T.net : T.err); }
+    try { const r = await api("/app/link/start", { method: "POST" }); if (r.url) await openTgLink(r.url, { toast, T }); } catch (e) { toast(e.code === "net" ? T.net : T.err); }
   };
   const tgCode = async () => {
     setBusy(true);
@@ -34,13 +35,12 @@ export default function More() {
     try { await api("/app/delete", { method: "POST", body: { confirm: true } }); await wipeAll(); }
     catch (e) { toast(e.code === "net" ? T.net : T.err); }
   } }]);
-  const open = p => Linking.openURL(siteUrl(p));
 
   return (
-    <Screen bottom={120}>
+    <Screen bottom={TAB_SPACE}>
       <H1 style={{ marginTop: 8, marginBottom: 16 }}>{T.tMore}</H1>
       <Appear i={1}><Card pad={6}>
-        <Row icon="bell" title={T.inbox} onPress={() => router.push("/inbox")} right={unread ? <View style={{ minWidth: 24, height: 24, borderRadius: 12, backgroundColor: c.or, alignItems: "center", justifyContent: "center", paddingHorizontal: 7 }}><Txt w="b" size={12.5} color="#fff">{unread}</Txt></View> : undefined} />
+        <Row icon="bell" title={T.inbox} onPress={() => router.push("/inbox")} right={unread ? <View style={{ minWidth: 24, height: 24, borderRadius: 12, backgroundColor: c.or, alignItems: "center", justifyContent: "center", paddingHorizontal: 7 }}><Txt w="b" size={12.5} color={c.onOr}>{unread}</Txt></View> : undefined} />
       </Card></Appear>
 
       <Label>{T.profile}</Label>
@@ -60,17 +60,17 @@ export default function More() {
 
       <Label>Navbat</Label>
       <Appear i={4}><Card pad={6}>
-        <Row icon="shield" title={T.privacy} onPress={() => open("/privacy")} />
+        <Row icon="shield" title={T.privacy} onPress={() => openDoc("privacy")} />
         <Divider />
-        <Row icon="file-text" title={T.terms} onPress={() => open("/terms")} />
+        <Row icon="file-text" title={T.terms} onPress={() => openDoc("terms")} />
         <Divider />
-        <Row icon="message-circle" title={T.support} sub="@navbatonline_bot" onPress={() => Linking.openURL("https://t.me/navbatonline_bot")} />
+        <Row icon="message-circle" title={T.support} sub="@navbatonline_bot" onPress={() => openTelegram(undefined, undefined, { toast, T })} />
       </Card></Appear>
 
       <Appear i={5}><Card pad={6} style={{ marginTop: 22 }}>
         <Row icon="trash-2" title={T.delAll} danger onPress={delAll} />
       </Card></Appear>
-      <Txt mu center size={12.5} style={{ marginTop: 22 }}>{T.version(VERSION)}</Txt>
+      <Txt mu center size={13.5} style={{ marginTop: 22, lineHeight: 20 }}>{T.version(VERSION)}</Txt>
 
       <Sheet visible={sheet === "code"} onClose={() => setSheet(null)} title={T.recCode}>
         <Txt mu style={{ lineHeight: 21, marginBottom: 16 }}>{T.recCodeSub}</Txt>

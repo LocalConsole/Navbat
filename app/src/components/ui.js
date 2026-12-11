@@ -1,12 +1,13 @@
 // Small set of building blocks in the Mini App style: soft cards, orange accent, Onest type.
 import React, { useEffect, useRef } from "react";
-import { ActivityIndicator, Animated, Easing, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Animated, Dimensions, Easing, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import Feather from "@expo/vector-icons/Feather";
 import MCI from "@expo/vector-icons/MaterialCommunityIcons";
 import * as Haptics from "expo-haptics";
-import { F, R, useTheme } from "../lib/theme";
+import { F, R, useTheme, lift, catColor } from "../lib/theme";
+import { CAT_MCI, normCat } from "../lib/cats";
 import { useApp } from "../lib/store";
 import { Appear, OUT, Pop, useReduced, useSlide } from "./motion";
 
@@ -38,15 +39,14 @@ export function Press({ onPress, style, children, disabled, haptics = true, ...p
 
 export function Card({ style, children, onPress, pad = 16 }) {
   const c = useTheme();
-  const st = [{ backgroundColor: c.card, borderRadius: R, borderWidth: StyleSheet.hairlineWidth * 2, borderColor: c.line, padding: pad }, !c.dark && shadow, style];
+  const st = [{ backgroundColor: c.card, borderRadius: R, borderWidth: c.dark ? 1 : 0, borderColor: c.line, padding: pad }, lift(c), style];
   return onPress ? <Press onPress={onPress} style={st}>{children}</Press> : <View style={st}>{children}</View>;
 }
-const shadow = { shadowColor: "#1C1917", shadowOpacity: 0.06, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 1 };
 
 export function Btn({ title, onPress, kind = "or", icon, loading, disabled, small, style }) {
   const c = useTheme();
   const bg = { or: c.or, line: "transparent", soft: c.soft, red: c.badSoft, ghost: "transparent", mu: "transparent" }[kind];
-  const fg = { or: "#fff", line: c.ink, soft: c.oink, red: c.bad, ghost: c.or, mu: c.mu }[kind];
+  const fg = { or: c.onOr, line: c.ink, soft: c.oink, red: c.bad, ghost: c.orT, mu: c.mu }[kind];
   return (
     <Press onPress={onPress} disabled={disabled || loading} style={[{ height: small ? 42 : 54, borderRadius: small ? 14 : 18, backgroundColor: bg, borderWidth: kind === "line" ? 1.5 : 0, borderColor: c.line,
       flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: small ? 14 : 18 }, style]}>
@@ -69,20 +69,22 @@ export function Chip({ title, icon, on, onPress }) {
   return (
     <Press onPress={onPress} style={{ height: 40, paddingHorizontal: 14, borderRadius: 99, flexDirection: "row", alignItems: "center", gap: 7,
       backgroundColor: on ? c.or : c.card, borderWidth: 1, borderColor: on ? c.or : c.line }}>
-      {icon ? <Icon name={icon} size={15} color={on ? "#fff" : c.mu} /> : null}<Txt w="m" size={14.5} color={on ? "#fff" : c.ink}>{title}</Txt>
+      {icon ? <Icon name={icon} size={15} color={on ? c.onOr : c.mu} /> : null}<Txt w="m" size={14.5} color={on ? c.onOr : c.ink}>{title}</Txt>
     </Press>
   );
 }
 
-export function Field({ label, hint, style, multiline, ...p }) {
+export function Field({ label, hint, error, style, multiline, onChangeText, ...p }) {
   const c = useTheme();
+  const bad = !!error;
   return (
     <View style={[{ marginBottom: 14 }, style]}>
-      {label ? <Txt w="m" size={13.5} mu style={{ marginBottom: 7, marginLeft: 2 }}>{label}</Txt> : null}
-      <TextInput placeholderTextColor={c.mu} multiline={multiline} {...p}
-        style={{ minHeight: multiline ? 96 : 52, borderRadius: 16, borderWidth: 1, borderColor: c.line, backgroundColor: c.card, color: c.ink, paddingHorizontal: 15,
+      {label ? <Txt w="m" size={13.5} color={bad ? c.bad : c.mu} style={{ marginBottom: 7, marginLeft: 2 }}>{label}</Txt> : null}
+      <TextInput placeholderTextColor={c.mu} multiline={multiline} onChangeText={onChangeText} {...p} onFocus={e => { kbFocus(); p.onFocus?.(e); }}
+        style={{ minHeight: multiline ? 96 : 52, borderRadius: 16, borderWidth: bad ? 2 : 1, borderColor: bad ? c.bad : c.line2, backgroundColor: bad ? c.badSoft : c.card, color: c.ink, paddingHorizontal: bad ? 14 : 15,
           paddingTop: multiline ? 13 : 0, textAlignVertical: multiline ? "top" : "center", fontFamily: F.r, fontSize: 16 }} />
-      {hint ? <Txt size={12.5} mu style={{ marginTop: 6, marginLeft: 2 }}>{hint}</Txt> : null}
+      {bad ? <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6, marginLeft: 2 }}><Icon name="alert-circle" size={14} color={c.bad} /><Txt size={13} color={c.bad} style={{ flex: 1 }}>{error}</Txt></View>
+        : hint ? <Txt size={12.5} mu style={{ marginTop: 6, marginLeft: 2 }}>{hint}</Txt> : null}
     </View>
   );
 }
@@ -92,8 +94,8 @@ export function Seg({ items, value, onChange }) {
   const idx = Math.max(0, items.findIndex(([k]) => k === value));
   const s = useSlide(idx, items.length, 4, 4);
   return (
-    <View onLayout={s.onLayout} style={{ flexDirection: "row", backgroundColor: c.dark ? c.bg : "#E8E7E3", borderRadius: 14, padding: 4, gap: 4 }}>
-      <Animated.View style={[s.thumb, { borderRadius: 11, backgroundColor: c.dark ? c.line : "#fff", shadowColor: "#1C1917", shadowOpacity: c.dark ? 0 : 0.08, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: c.dark ? 0 : 1 }]} />
+    <View onLayout={s.onLayout} style={{ flexDirection: "row", backgroundColor: c.seg, borderRadius: 14, padding: 4, gap: 4 }}>
+      <Animated.View style={[s.thumb, { borderRadius: 11, backgroundColor: c.dark ? c.card2 : "#fff", shadowColor: c.shadow, shadowOpacity: c.dark ? 0 : 0.08, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: c.dark ? 0 : 1 }]} />
       {items.map(([k, t]) => (
         <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: value === k }} onPress={() => { if (value !== k) { haptic(); onChange(k); } }} style={{ flex: 1, height: 38, borderRadius: 11, alignItems: "center", justifyContent: "center" }}>
           <Txt w={value === k ? "b" : "m"} size={13.5} color={value === k ? c.ink : c.mu} lines={1}>{t}</Txt>
@@ -103,16 +105,47 @@ export function Seg({ items, value, onChange }) {
   );
 }
 
+// Android draws the app under the keyboard (edge-to-edge), so the window does not shrink:
+// give the scroll room for the keyboard and bring the focused field above it (on open and when focus moves).
+const focusSubs = new Set();
+export const kbFocus = () => focusSubs.forEach(f => f());
+export function useKbScroll() {
+  const ref = useRef(null), off = useRef(0), top = useRef(0);
+  const [kb, setKb] = React.useState(0);
+  useEffect(() => {
+    const lift = () => setTimeout(() => {
+      const inp = TextInput.State.currentlyFocusedInput?.();
+      if (!inp || !ref.current || !top.current) return;
+      inp.measureInWindow((x, y, w, h) => { const over = y + h + 28 - top.current; if (over > 0) ref.current?.scrollTo({ y: off.current + over, animated: true }); });
+    }, 80);
+    const s1 = Keyboard.addListener("keyboardDidShow", e => {
+      const k = e.endCoordinates || {}, H = Dimensions.get("screen").height;
+      top.current = k.screenY || H - (k.height || 0); setKb(H - top.current); lift();
+    });
+    const s2 = Keyboard.addListener("keyboardDidHide", () => { top.current = 0; setKb(0); });
+    const onF = () => { if (top.current) lift(); };
+    focusSubs.add(onF);
+    return () => { s1.remove(); s2.remove(); focusSubs.delete(onF); };
+  }, []);
+  return { kb, scroll: { ref, onScroll: e => { off.current = e.nativeEvent.contentOffset.y; }, scrollEventThrottle: 32 } };
+}
+
+// space the floating tab bar takes (56 + paddings + gap); Screen adds the system inset itself
+export const TAB_SPACE = 104;
 export function Screen({ children, scroll = true, refresh, header, pad = 18, bottom = 24, style }) {
   const c = useTheme();
   const ins = useSafeAreaInsets();
   const { syncing, refresh: doRefresh } = useApp();
-  const content = <View style={[{ paddingHorizontal: pad, paddingTop: header ? 0 : ins.top + 10, paddingBottom: bottom }, style]}>{children}</View>;
+  const { kb, scroll: ks } = useKbScroll();
+  // bottom: space under the content, above the system navigation bar (3-button bar or gesture line)
+  const content = <View style={[{ paddingHorizontal: pad, paddingTop: header ? 0 : ins.top + 10, paddingBottom: bottom + ins.bottom + kb }, style]}>{children}</View>;
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       {header}
-      {scroll ? <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
+      {scroll ? <ScrollView {...ks} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
         refreshControl={refresh !== false ? <RefreshControl refreshing={!!syncing && refresh === true} onRefresh={refresh === true || refresh === undefined ? doRefresh : refresh} tintColor={c.or} colors={[c.or]} progressBackgroundColor={c.card} /> : undefined}>{content}</ScrollView> : content}
+      {/* content scrolls under the status bar: keep the clock and icons readable */}
+      {!header && scroll ? <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, height: ins.top, backgroundColor: c.bg, opacity: 0.97 }} /> : null}
     </View>
   );
 }
@@ -129,26 +162,36 @@ export function TopBar({ title, onBack, right }) {
   );
 }
 
+const FILL = { position: "absolute", left: 0, right: 0, top: 0, bottom: 0 };
 export function Sheet({ visible, onClose, children, title }) {
   const c = useTheme();
   const ins = useSafeAreaInsets();
   const reduced = useReduced();
   const [shown, setShown] = React.useState(visible);
   const a = useRef(new Animated.Value(0)).current;
+  // Android: the modal is edge-to-edge, so the window does not resize for the keyboard; lift the sheet ourselves
+  const [kb, setKb] = React.useState(0);
   useEffect(() => {
-    if (visible) { setShown(true); Animated.timing(a, { toValue: 1, duration: reduced ? 150 : 380, easing: OUT, useNativeDriver: true }).start(); }
+    if (Platform.OS !== "android" || !shown) return;
+    const s1 = Keyboard.addListener("keyboardDidShow", e => { const k = e.endCoordinates || {}; setKb(Math.max(k.height || 0, k.screenY ? Dimensions.get("screen").height - k.screenY : 0)); });
+    const s2 = Keyboard.addListener("keyboardDidHide", () => setKb(0));
+    return () => { s1.remove(); s2.remove(); setKb(0); };
+  }, [shown]);
+  const open = () => Animated.timing(a, { toValue: 1, duration: reduced ? 150 : 380, easing: OUT, useNativeDriver: true }).start();
+  useEffect(() => {
+    if (visible) { if (shown) open(); else { a.setValue(0); setShown(true); } }
     else if (shown) Animated.timing(a, { toValue: 0, duration: reduced ? 120 : 220, easing: Easing.in(Easing.quad), useNativeDriver: true }).start(() => setShown(false));
   }, [visible]);
   return (
-    <Modal visible={shown} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
-      <Animated.View style={{ ...StyleSheet.absoluteFillObject, backgroundColor: c.overlay, opacity: a }} />
-      <Pressable style={{ flex: 1 }} onPress={onClose} />
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <Animated.View style={{ backgroundColor: c.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 18, paddingTop: 10, paddingBottom: ins.bottom + 18, maxHeight: "92%",
+    <Modal visible={shown} transparent animationType="none" onShow={open} onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
+      <KeyboardAvoidingView style={{ flex: 1, justifyContent: "flex-end", paddingBottom: kb }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <Animated.View pointerEvents="none" style={{ ...FILL, backgroundColor: c.overlay, opacity: a }} />
+        <Pressable style={FILL} onPress={onClose} accessibilityRole="button" accessibilityLabel="close" />
+        <Animated.View style={{ backgroundColor: c.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 18, paddingTop: 10, paddingBottom: kb ? 16 : Math.max(ins.bottom, 16) + 12, maxHeight: "90%", marginTop: ins.top + 24,
           transform: [{ translateY: reduced ? 0 : a.interpolate({ inputRange: [0, 1], outputRange: [420, 0] }) }], opacity: reduced ? a : 1 }}>
-          <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: c.line, alignSelf: "center", marginBottom: 14 }} />
+          <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: c.line2, alignSelf: "center", marginBottom: 14 }} />
           {title ? <H2 style={{ marginBottom: 14 }}>{title}</H2> : null}
-          <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>{children}</ScrollView>
+          <ScrollView style={{ flexGrow: 0, flexShrink: 1 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>{children}</ScrollView>
         </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
@@ -190,7 +233,7 @@ export function Empty({ icon, title, sub, children }) {
   const c = useTheme();
   return (
     <View style={{ alignItems: "center", paddingVertical: 44, paddingHorizontal: 18 }}>
-      <Pop style={{ width: 64, height: 64, borderRadius: 22, backgroundColor: c.soft, alignItems: "center", justifyContent: "center", marginBottom: 16 }}><Icon name={icon} size={28} color={c.or} /></Pop>
+      <Pop style={{ width: 64, height: 64, borderRadius: 22, backgroundColor: c.soft, alignItems: "center", justifyContent: "center", marginBottom: 16 }}><Icon name={icon} size={28} color={c.orT} /></Pop>
       <Appear delay={90} style={{ alignItems: "center" }}>
         <Txt w="b" size={17} center>{title}</Txt>
         {sub ? <Txt mu center size={14.5} style={{ marginTop: 6, lineHeight: 21 }}>{sub}</Txt> : null}
@@ -204,15 +247,15 @@ export function Avatar({ v, size = 56 }) {
   const c = useTheme();
   if (v.logo) return <Image source={{ uri: v.logo }} style={{ width: size, height: size, borderRadius: size * 0.32, backgroundColor: c.soft }} contentFit="cover" transition={150} />;
   return (
-    <View style={{ width: size, height: size, borderRadius: size * 0.32, backgroundColor: c.soft, alignItems: "center", justifyContent: "center" }}>
-      <Txt w="x" size={size * 0.38} color={c.or}>{(v.name || "?").trim()[0]?.toUpperCase()}</Txt>
+    <View style={{ width: size, height: size, borderRadius: size * 0.32, backgroundColor: catColor(c, normCat(v.category)).bg, alignItems: "center", justifyContent: "center" }}>
+      <Txt w="x" size={size * 0.38} color={catColor(c, normCat(v.category)).fg}>{(v.name || "?").trim()[0]?.toUpperCase()}</Txt>
     </View>
   );
 }
 
 export function Badge({ title, kind = "or" }) {
   const c = useTheme();
-  const m = { or: [c.soft, c.oink], ok: [c.okSoft, c.ok], bad: [c.badSoft, c.bad], mu: [c.line, c.mu] }[kind];
+  const m = { or: [c.soft, c.oink], ok: [c.okSoft, c.ok], bad: [c.badSoft, c.bad], mu: [c.line, c.mu], warn: [c.warnSoft, c.warn] }[kind];
   return <View style={{ backgroundColor: m[0], borderRadius: 99, paddingHorizontal: 10, paddingVertical: 4, alignSelf: "flex-start" }}><Txt w="b" size={12} color={m[1]}>{title}</Txt></View>;
 }
 
@@ -228,8 +271,8 @@ export function Toast() {
   if (!toastMsg) return null;
   return (
     <Animated.View pointerEvents="none" style={{ position: "absolute", left: 18, right: 18, bottom: ins.bottom + 92, opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) }, { scale: a.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }] }}>
-      <View style={{ backgroundColor: c.dark ? "#F6F1EA" : "#18181B", borderRadius: 16, paddingVertical: 14, paddingHorizontal: 18 }}>
-        <Txt w="m" size={15} color={c.dark ? "#18181B" : "#fff"} center>{toastMsg.msg}</Txt>
+      <View style={{ backgroundColor: c.dark ? "#F4F6FA" : "#0E1120", borderRadius: 16, paddingVertical: 14, paddingHorizontal: 18 }}>
+        <Txt w="m" size={15} color={c.dark ? "#0E1120" : "#fff"} center>{toastMsg.msg}</Txt>
       </View>
     </Animated.View>
   );
@@ -247,15 +290,45 @@ export function OfflineBar() {
   );
 }
 
+// − n + (guests, seats). Big enough to hit, the number is read out by screen readers.
+export function Stepper({ value, min = 1, max = 50, onChange, label, size = "m" }) {
+  const c = useTheme();
+  const h = size === "s" ? 40 : 48;
+  const b = (d, icon, dis) => (
+    <Press onPress={() => !dis && onChange(value + d)} disabled={dis} accessibilityLabel={(label || "") + (d > 0 ? " +" : " −")}
+      style={{ width: h, height: h, borderRadius: h / 2.6, alignItems: "center", justifyContent: "center", backgroundColor: c.soft }}>
+      <Icon name={icon} size={18} color={c.oink} />
+    </Press>
+  );
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }} accessibilityRole="adjustable" accessibilityLabel={label} accessibilityValue={{ min, max, now: value }}>
+      {b(-1, "minus", value <= min)}
+      <Txt w="x" size={size === "s" ? 17 : 21} style={{ minWidth: 30 }} center>{value}</Txt>
+      {b(1, "plus", value >= max)}
+    </View>
+  );
+}
+
 export const Divider = () => { const c = useTheme(); return <View style={{ height: StyleSheet.hairlineWidth * 2, backgroundColor: c.line, marginVertical: 4 }} />; };
 export function Row({ icon, title, sub, right, onPress, danger }) {
   const c = useTheme();
   const body = (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 14 }}>
-      {icon ? <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: danger ? c.badSoft : c.soft, alignItems: "center", justifyContent: "center" }}><Icon name={icon} size={18} color={danger ? c.bad : c.or} /></View> : null}
+      {icon ? <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: danger ? c.badSoft : c.soft, alignItems: "center", justifyContent: "center" }}><Icon name={icon} size={18} color={danger ? c.bad : c.orT} /></View> : null}
       <View style={{ flex: 1 }}><Txt w="m" size={15.5} color={danger ? c.bad : undefined}>{title}</Txt>{sub ? <Txt size={13} mu style={{ marginTop: 2 }}>{sub}</Txt> : null}</View>
       {right !== undefined ? right : onPress ? <Icon name="chevron-right" size={18} color={c.mu} /> : null}
     </View>
   );
   return onPress ? <Press onPress={onPress} haptics={false}>{body}</Press> : body;
+}
+
+// a rounded colour tile with the category icon
+export function CatIcon({ k, size = 40, icon = 20, on }) {
+  const c = useTheme();
+  const col = catColor(c, normCat(k));
+  return (
+    <View style={{ width: size, height: size, borderRadius: size * 0.34, backgroundColor: on ? col.fg : col.bg, alignItems: "center", justifyContent: "center" }}>
+      <MCI name={CAT_MCI[normCat(k)] || "shape-outline"} size={icon} color={on ? (c.dark ? "#0B0D12" : "#fff") : col.fg} />
+    </View>
+  );
 }

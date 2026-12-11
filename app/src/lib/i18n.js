@@ -2,7 +2,7 @@
 const ru = {
   appName: "Navbat",
   // onboarding
-  obHi: "Запись онлайн\nбез звонков", obSub: "Барбершопы, салоны, мастера и врачи рядом с вами. Запишитесь за минуту — или примите записи в своё заведение.",
+  obHi: "Запись онлайн\nбез звонков", obSub: "Барбершопы, салоны, кафе, мастера и врачи рядом с вами. Запишитесь за минуту — или примите записи в своё заведение.",
   obLang: "Язык", obAge: "Мне есть 16 лет", obTerms: "Принимаю условия использования и политику конфиденциальности",
   obTermsLink: "Условия", obPrivacyLink: "Политика", obGo: "Начать", obHave: "Уже пользуюсь Navbat", obRecover: "Ввести код восстановления",
   obTg: "Войти через Telegram-бота", obNet: "Нужен интернет для первого входа", obPoints: ["Запись за минуту, без звонков", "Напоминание за час до визита", "Своё заведение — бесплатно"],
@@ -10,7 +10,7 @@ const ru = {
   // tabs
   tFind: "Найти", tMy: "Мои записи", tOwn: "Заведение", tMore: "Ещё",
   // find
-  hello: "Куда запишемся?", search: "Барбершоп, салон, адрес…", all: "Все", near: "Рядом", list: "Список", map: "Карта",
+  hello: "Куда запишемся?", search: "Барбершоп, кафе, адрес…", all: "Все", near: "Рядом", list: "Список", map: "Карта",
   none: "Ничего не нашлось", noneSub: "Попробуйте другую категорию или слово", from: n => `от ${n}`, km: k => k < 1 ? `${Math.round(k * 100) * 10} м` : `${k.toFixed(1)} км`,
   locDenied: "Разрешите доступ к местоположению, чтобы видеть места рядом", locOff: "Местоположение используется только на телефоне и никуда не отправляется",
   offline: "Нет интернета — показываю сохранённое", syncing: "Обновляю…", noPoint: "Без точки на карте", mapFail: "Карта не загрузилась",
@@ -20,6 +20,11 @@ const ru = {
   complain: "Пожаловаться", complainQ: "Что не так?", complained: "Жалоба отправлена. Мы проверим заведение.", reviewsN: n => `${n} ${pl(n, "отзыв", "отзыва", "отзывов")}`,
   reasons: { nosuch: "Такого места нет", fraud: "Обман / мошенничество", rude: "Грубость", wrong: "Неверные данные", other: "Другое" },
   share: "Поделиться",
+  // tables (cafes)
+  tableBook: "Бронь стола", guests: "Гостей", guestsN: n => `${n} ${pl(n, "гость", "гостя", "гостей")}`, tableN: n => `стол ${n}`, bookTable: t => `Забронировать на ${t}`,
+  tablesInfo: (n, max) => `${n} ${pl(n, "стол", "стола", "столов")}, до ${max} ${pl(max, "гостя", "гостей", "гостей")} за столом`, noTableFor: n => `Нет стола на ${n} ${pl(n, "гостя", "гостей", "гостей")}`,
+  tables: "Столы", tablesSub: "Сколько мест за каждым столом. Клиент выбирает число гостей — мы сами подбираем подходящий свободный стол.", addTable: "Добавить стол", seats: "мест за столом",
+  tablesOn: "Бронь столов", tablesOff: "Выключить бронь столов", tablesOnHint: "Для кафе и ресторанов: клиенты бронируют стол на время, а не услугу.", tableSvc: "Столик", tableSvcHint: "Сколько времени держим стол за гостями",
   // booking
   pickDay: "День", pickTime: "Время", noSlots: "На этот день свободного времени нет", noDays: "Нет свободных дней", bookAt: t => `Записаться на ${t}`, chooseTime: "Выберите время",
   confirm: "Подтвердите запись", yourName: "Ваше имя", yourPhone: "Телефон", phoneHint: "Заведение позвонит по этому номеру, если что-то изменится",
@@ -36,13 +41,17 @@ const ru = {
   segBook: "Записи", segSvc: "Услуги", segRev: "Отзывы", segSet: "Настройки", dayEmpty: "На этот день записей нет", dayOff: "Выходной день",
   noShow: "Не пришёл", noShowQ: "Отметить, что клиент не пришёл?", fromApp: "из приложения", client: "Клиент", write: "Написать",
   accepting: "Принимает записи", pausedS: "На паузе", link: "Ссылка для клиентов", copy: "Скопировать", copied: "Скопировано", qr: "QR-код", printCard: "Карточка для печати",
-  svcName: "Название", svcDur: "Длительность, мин", svcPrice: "Цена, сум", addSvc: "Добавить услугу", save: "Сохранить", saved: "Сохранено", del: "Удалить", delSvcQ: "Удалить услугу?", lastSvc: "Нужна хотя бы одна услуга",
+  svcName: "Название услуги", svcNamePh: "Например: стрижка", svcDur: "Длительность, мин", svcPrice: "Цена, сум (0 — бесплатно)", svcPricePh: "50000", svcHowLong: "Сколько длится", unitMin: "мин", unitHour: "ч", svcDurHint: "Например: 30 мин или 1,5 ч", svcDurMin: "Минимум 5 минут", svcDurIs: m => "Займёт " + (m >= 60 ? Math.floor(m / 60) + " ч" + (m % 60 ? " " + (m % 60) + " мин" : "") : m + " мин") + (m >= 600 ? " (максимум 10 ч)" : ""), addSvc: "Добавить услугу", save: "Сохранить", saved: "Сохранено", del: "Удалить", delSvcQ: "Удалить услугу?", lastSvc: "Нужна хотя бы одна услуга",
   info: "Информация", name: "Название", cat: "Категория", city: "Город", address: "Адрес", phone: "Телефон", desc: "Описание для клиентов", logo: "Логотип", logoUp: "Выбрать фото", logoDel: "Убрать",
   week: "График", dayOn: "Рабочий день", brk: "Перерыв", noBrk: "Без перерыва", rules: "Правила записи", step: "Шаг сетки, мин", cap: "Клиентов одновременно", lead: "Записываться не позже чем за", horizon: "Запись вперёд на",
   leadM: m => m === 0 ? "сразу" : m < 60 ? `${m} мин` : m < 1440 ? `${m / 60} ч` : `${m / 1440} дн.`, days: n => `${n} дн.`,
-  point: "Точка на карте", pointSet: "Поставить точку", pointChange: "Изменить точку", pointHint: "Нажмите на карту, где находится вход. Клиенты увидят вас в «Рядом».", myLoc: "Где я", pointSaved: "Точка сохранена",
+  point: "Точка на карте", pointSet: "Поставить точку", pointChange: "Изменить точку", pointHint: "Двигайте карту, чтобы оранжевая булавка стояла на входе. Кнопка со стрелкой покажет, где вы сейчас.", myLoc: "Где я", pointSaved: "Точка сохранена",
   delVenue: "Удалить заведение", delVenueQ: "Удалить заведение? Будущие записи отменятся, клиенты получат уведомление.", deletedV: "Заведение удалено",
   pause: "Поставить на паузу", resume: "Снова принимать записи",
+  stepN: (n, k) => `Шаг ${n} из ${k}`, stepNames: ["Название и категория", "Где вы находитесь", "Услуги", "График работы"], next: "Далее", prevStep: "Назад",
+  eReqName: "Введите название — минимум 2 буквы", eReqPhone: "Введите номер, например +998 90 123 45 67", eReqSvc: "Нужна хотя бы одна услуга с названием", eSvcName: "Введите название услуги", eReqWeek: "Отметьте хотя бы один рабочий день", eFixAbove: "Исправьте поля, отмеченные красным",
+  pointHere: "Да, здесь моё заведение", pointOk: "Точка сохранена", pointMoved: "Карту сдвинули — нажмите «Да, здесь», чтобы сохранить новое место", addrLoading: "Определяю адрес…", addrNone: "Адрес не определился — это не страшно", addrUse: "Подставить этот адрес в поле",
+  readyOpen: "Открыть заведение", readyLink: "Ссылка для клиентов", qrShow: "QR-код", draftKept: "Продолжаем с того места, где вы остановились",
   regTitle: "Новое заведение", regSvcHint: "Хотя бы одна услуга: название, длительность, цена", create: "Создать заведение", created: "Заведение готово!", createdSub: "Отправьте ссылку клиентам или распечатайте QR-код.",
   need: "Заполните название, телефон и хотя бы одну услугу", reply: "Ответить", replyQ: "Ответ на отзыв", replied: "Ответ сохранён", ownerOnline: "Управление заведением работает только с интернетом",
   // more
@@ -50,20 +59,36 @@ const ru = {
   profile: "Профиль", recCode: "Код восстановления", recCodeSub: "Запишите код: с ним можно войти в свой аккаунт на новом телефоне. Старый код перестаёт работать.", recShow: "Показать новый код",
   tg: "Telegram", tgLinked: "Связано с Telegram", tgLink: "Связать с Telegram", tgLinkSub: "Записи и уведомления будут и в боте, и в приложении.", tgOpen: "Открыть бота", tgCode: "У меня есть код из бота", tgCodeSub: "Отправьте боту /app и введите 6 цифр.", tgDone: "Аккаунт связан с Telegram",
   privacy: "Политика конфиденциальности", terms: "Условия использования", support: "Поддержка", delAll: "Удалить все данные", delAllQ: "Удалить все ваши данные навсегда? Аккаунт, записи, отзывы, заведения — всё. Отменить нельзя.", delAllYes: "Удалить навсегда", delAllDone: "Все данные удалены",
+  noApp: "Не нашлось приложения, чтобы открыть ссылку — она скопирована", openBrowser: "Открыть в браузере", noTg: "Telegram не установлен — ссылка скопирована",
   version: v => `Версия ${v}`, logout: "Выйти", logoutQ: "Выйти? Без кода восстановления в этот аккаунт будет не вернуться.",
   // common
   err: "Что-то пошло не так. Попробуйте ещё раз", net: "Нет интернета", retry: "Повторить", back: "Назад", ok: "Хорошо", no: "Нет", yes: "Да", close: "Закрыть", min: "мин", h: "ч", sum: "сум", free: "бесплатно",
+  // 1.0.2: categories, reliability, client marks
+  allSubs: "Все", subsTitle: "Что вы делаете", subsSub: "Отметьте всё, что подходит — по этому вас найдут в фильтрах", subsOwn: "Нет моего",
+  subsOwnPh: "Например: наращивание волос", subsOwnSent: "Отправили администратору — добавим в список", catNeed: "Выберите категорию",
+  pointNeed: "Поставьте точку на карте — без неё клиенты не найдут вас", needPoint: "Нет точки на карте: клиенты не видят вас в «Рядом» и на карте",
+  needCat: "Выберите категорию и что вы делаете — иначе вас нет в фильтрах", fix: "Исправить",
+  checkin: "Отмечаю приход сам", checkinSub: "Выключено — визит засчитывается сам через 24 часа. Отметить «не пришёл» или «опоздал» можно всегда.",
+  trustTitle: "Моя надёжность", trustSub: "Её видят заведения. Минусы сгорают через 90 дней.", trustNone: "Минусов нет — так держать",
+  trustLow: "Ниже 70%: можно держать только одну запись", trustVeryLow: "Ниже 50%: заведение подтверждает каждую запись",
+  trustBlocked: d => `Запись закрыта до ${d}: 3 неявки за 30 дней`,
+  kind: { visit: "Визит", noshow: "Не пришёл", late: "Опоздал", late_cancel: "Поздняя отмена", conflict: "Конфликт", good: "Всё отлично", came: "Пришёл" },
+  dispute: "Оспорить", disputeQ: "Что случилось? Администратор проверит и снимет минус, если вы правы.", disputeSent: "Отправлено администратору", disputed: "На проверке",
+  waitConfirm: "Ждёт подтверждения", confirm: "Подтвердить", decline: "Отклонить", confirmed: "Подтверждено", declined: "Отклонено",
+  markTitle: "Как прошёл визит?", markText: "Заметка для других заведений (до 200 знаков)", markTextReq: "Опишите коротко, что случилось", marked: "Отмечено",
+  client: "Клиент", clientTrust: n => `Надёжность ${n}%`, clientNew: "Новый клиент", clientNotes: "Заметки заведений", clientCounts: "История",
+  mark: "Отметить",
   notifTitle: "Напоминание", notifBody: (v, s, t) => `Через час: ${s} в «${v}», ${t}`,
 };
 const uz = {
   appName: "Navbat",
-  obHi: "Onlayn yozilish\nqo'ng'iroqsiz", obSub: "Yaqin atrofdagi sartaroshxonalar, salonlar, ustalar va shifokorlar. Bir daqiqada yoziling — yoki o'z muassasangizga yozuvlarni qabul qiling.",
+  obHi: "Onlayn yozilish\nqo'ng'iroqsiz", obSub: "Yaqin atrofdagi sartaroshxonalar, salonlar, kafelar, ustalar va shifokorlar. Bir daqiqada yoziling — yoki o'z muassasangizga yozuvlarni qabul qiling.",
   obLang: "Til", obAge: "Yoshim 16 dan katta", obTerms: "Foydalanish shartlari va maxfiylik siyosatiga roziman",
   obTermsLink: "Shartlar", obPrivacyLink: "Siyosat", obGo: "Boshlash", obHave: "Navbat'dan foydalanaman", obRecover: "Tiklash kodini kiritish",
   obTg: "Telegram-bot orqali kirish", obNet: "Birinchi kirish uchun internet kerak", obPoints: ["Bir daqiqada, qo'ng'iroqsiz", "Tashrifdan bir soat oldin eslatma", "O'z muassasangiz — bepul"],
   recTitle: "Tiklash kodi", recSub: "12 belgili kodni eski telefondagi ilova ko'rsatgan («Yana» → «Tiklash kodi»).", recBad: "Kod topilmadi",
   tFind: "Topish", tMy: "Yozuvlarim", tOwn: "Muassasa", tMore: "Yana",
-  hello: "Qayerga yozilamiz?", search: "Sartarosh, salon, manzil…", all: "Hammasi", near: "Yaqinda", list: "Ro'yxat", map: "Xarita",
+  hello: "Qayerga yozilamiz?", search: "Sartarosh, kafe, manzil…", all: "Hammasi", near: "Yaqinda", list: "Ro'yxat", map: "Xarita",
   none: "Hech narsa topilmadi", noneSub: "Boshqa toifa yoki so'zni sinab ko'ring", from: n => `${n} dan`, km: k => k < 1 ? `${Math.round(k * 100) * 10} m` : `${k.toFixed(1)} km`,
   locDenied: "Yaqin joylarni ko'rish uchun joylashuvga ruxsat bering", locOff: "Joylashuv faqat telefonda ishlatiladi va hech qayerga yuborilmaydi",
   offline: "Internet yo'q — saqlanganini ko'rsatyapman", syncing: "Yangilanmoqda…", noPoint: "Xaritada nuqtasi yo'q", mapFail: "Xarita yuklanmadi",
@@ -72,6 +97,10 @@ const uz = {
   complain: "Shikoyat qilish", complainQ: "Nima noto'g'ri?", complained: "Shikoyat yuborildi. Muassasani tekshiramiz.", reviewsN: n => `${n} ta fikr`,
   reasons: { nosuch: "Bunday joy yo'q", fraud: "Aldov / firibgarlik", rude: "Qo'pollik", wrong: "Noto'g'ri ma'lumot", other: "Boshqa" },
   share: "Ulashish",
+  tableBook: "Stol bron qilish", guests: "Mehmonlar", guestsN: n => `${n} kishi`, tableN: n => `${n}-stol`, bookTable: t => `${t} ga bron qilish`,
+  tablesInfo: (n, max) => `${n} ta stol, stolda ${max} kishigacha`, noTableFor: n => `${n} kishilik stol yo'q`,
+  tables: "Stollar", tablesSub: "Har bir stolda nechta o'rin. Mijoz mehmonlar sonini tanlaydi — mos bo'sh stolni o'zimiz topamiz.", addTable: "Stol qo'shish", seats: "o'rinlar soni",
+  tablesOn: "Stol broni", tablesOff: "Stol bronini o'chirish", tablesOnHint: "Kafe va restoranlar uchun: mijozlar xizmat emas, vaqtga stol bron qiladi.", tableSvc: "Stol", tableSvcHint: "Stol mehmonlar uchun qancha vaqt saqlanadi",
   pickDay: "Kun", pickTime: "Vaqt", noSlots: "Bu kunga bo'sh vaqt yo'q", noDays: "Bo'sh kunlar yo'q", bookAt: t => `${t} ga yozilish`, chooseTime: "Vaqtni tanlang",
   confirm: "Yozuvni tasdiqlang", yourName: "Ismingiz", yourPhone: "Telefon", phoneHint: "Biror narsa o'zgarsa, muassasa shu raqamga qo'ng'iroq qiladi",
   book: "Yozilish", booked: "Siz yozildingiz!", bookedSub: "Tashrifdan bir soat oldin eslatamiz.", queued: "Yozuv internet paydo bo'lganda yuboriladi",
@@ -85,31 +114,48 @@ const uz = {
   segBook: "Yozuvlar", segSvc: "Xizmatlar", segRev: "Fikrlar", segSet: "Sozlamalar", dayEmpty: "Bu kunga yozuv yo'q", dayOff: "Dam olish kuni",
   noShow: "Kelmadi", noShowQ: "Mijoz kelmaganini belgilaysizmi?", fromApp: "ilovadan", client: "Mijoz", write: "Yozish",
   accepting: "Yozuv qabul qilinmoqda", pausedS: "Pauzada", link: "Mijozlar uchun havola", copy: "Nusxalash", copied: "Nusxalandi", qr: "QR-kod", printCard: "Chop etish uchun kartochka",
-  svcName: "Nomi", svcDur: "Davomiyligi, daq", svcPrice: "Narxi, so'm", addSvc: "Xizmat qo'shish", save: "Saqlash", saved: "Saqlandi", del: "O'chirish", delSvcQ: "Xizmat o'chirilsinmi?", lastSvc: "Kamida bitta xizmat kerak",
+  svcName: "Xizmat nomi", svcNamePh: "Masalan: soch olish", svcDur: "Davomiyligi, daq", svcPrice: "Narxi, so'm (0 — bepul)", svcPricePh: "50000", svcHowLong: "Qancha davom etadi", unitMin: "daq", unitHour: "soat", svcDurHint: "Masalan: 30 daq yoki 1,5 soat", svcDurMin: "Kamida 5 daqiqa", svcDurIs: m => (m >= 60 ? Math.floor(m / 60) + " soat" + (m % 60 ? " " + (m % 60) + " daq" : "") : m + " daq") + " davom etadi" + (m >= 600 ? " (ko'pi bilan 10 soat)" : ""), addSvc: "Xizmat qo'shish", save: "Saqlash", saved: "Saqlandi", del: "O'chirish", delSvcQ: "Xizmat o'chirilsinmi?", lastSvc: "Kamida bitta xizmat kerak",
   info: "Ma'lumot", name: "Nomi", cat: "Toifa", city: "Shahar", address: "Manzil", phone: "Telefon", desc: "Mijozlar uchun tavsif", logo: "Logotip", logoUp: "Rasm tanlash", logoDel: "Olib tashlash",
   week: "Jadval", dayOn: "Ish kuni", brk: "Tanaffus", noBrk: "Tanaffussiz", rules: "Yozilish qoidalari", step: "To'r qadami, daq", cap: "Bir vaqtda mijozlar", lead: "Kamida qancha oldin yozilish", horizon: "Oldindan yozilish",
   leadM: m => m === 0 ? "darhol" : m < 60 ? `${m} daq` : m < 1440 ? `${m / 60} soat` : `${m / 1440} kun`, days: n => `${n} kun`,
-  point: "Xaritadagi nuqta", pointSet: "Nuqta qo'yish", pointChange: "Nuqtani o'zgartirish", pointHint: "Kirish joyini xaritada bosing. Mijozlar sizni «Yaqinda» bo'limida ko'radi.", myLoc: "Men qayerda", pointSaved: "Nuqta saqlandi",
+  point: "Xaritadagi nuqta", pointSet: "Nuqta qo'yish", pointChange: "Nuqtani o'zgartirish", pointHint: "Xaritani suring — to'q sariq belgi kirish joyida tursin. Strelkali tugma hozir qayerdaligingizni ko'rsatadi.", myLoc: "Men qayerda", pointSaved: "Nuqta saqlandi",
   delVenue: "Muassasani o'chirish", delVenueQ: "Muassasa o'chirilsinmi? Kelgusi yozuvlar bekor qilinadi, mijozlarga xabar boradi.", deletedV: "Muassasa o'chirildi",
   pause: "Pauzaga qo'yish", resume: "Yana yozuv qabul qilish",
+  stepN: (n, k) => `${k} tadan ${n}-qadam`, stepNames: ["Nomi va toifa", "Qayerda joylashgansiz", "Xizmatlar", "Ish jadvali"], next: "Keyingi", prevStep: "Orqaga",
+  eReqName: "Nomini kiriting — kamida 2 harf", eReqPhone: "Raqamni kiriting, masalan +998 90 123 45 67", eReqSvc: "Nomi bor kamida bitta xizmat kerak", eSvcName: "Xizmat nomini kiriting", eReqWeek: "Kamida bitta ish kunini belgilang", eFixAbove: "Qizil bilan belgilangan maydonlarni to'g'rilang",
+  pointHere: "Ha, muassasam shu yerda", pointOk: "Nuqta saqlandi", pointMoved: "Xarita surildi — yangi joyni saqlash uchun «Ha, shu yerda»ni bosing", addrLoading: "Manzil aniqlanmoqda…", addrNone: "Manzil aniqlanmadi — bu muammo emas", addrUse: "Bu manzilni maydonga qo'yish",
+  readyOpen: "Muassasani ochish", readyLink: "Mijozlar uchun havola", qrShow: "QR-kod", draftKept: "To'xtagan joyingizdan davom etamiz",
   regTitle: "Yangi muassasa", regSvcHint: "Kamida bitta xizmat: nomi, davomiyligi, narxi", create: "Muassasa yaratish", created: "Muassasa tayyor!", createdSub: "Havolani mijozlarga yuboring yoki QR-kodni chop eting.",
   need: "Nomi, telefon va kamida bitta xizmatni kiriting", reply: "Javob berish", replyQ: "Fikrga javob", replied: "Javob saqlandi", ownerOnline: "Muassasani boshqarish faqat internet bilan ishlaydi",
   inbox: "Xabarlar", inboxNone: "Hozircha bo'sh", lang: "Til", theme: "Mavzu", themeSys: "Tizimdagidek", themeLight: "Yorug'", themeDark: "Qorong'i",
   profile: "Profil", recCode: "Tiklash kodi", recCodeSub: "Kodni yozib qo'ying: u bilan yangi telefonda akkauntingizga kirish mumkin. Eski kod ishlamay qoladi.", recShow: "Yangi kodni ko'rsatish",
   tg: "Telegram", tgLinked: "Telegram bilan bog'langan", tgLink: "Telegram bilan bog'lash", tgLinkSub: "Yozuvlar va xabarlar botda ham, ilovada ham bo'ladi.", tgOpen: "Botni ochish", tgCode: "Botdan kodim bor", tgCodeSub: "Botga /app yuboring va 6 ta raqamni kiriting.", tgDone: "Akkaunt Telegram bilan bog'landi",
   privacy: "Maxfiylik siyosati", terms: "Foydalanish shartlari", support: "Yordam", delAll: "Barcha ma'lumotlarni o'chirish", delAllQ: "Barcha ma'lumotlaringiz butunlay o'chirilsinmi? Akkaunt, yozuvlar, fikrlar, muassasalar — hammasi. Qaytarib bo'lmaydi.", delAllYes: "Butunlay o'chirish", delAllDone: "Barcha ma'lumotlar o'chirildi",
+  noApp: "Havolani ochadigan ilova topilmadi — u nusxalandi", openBrowser: "Brauzerda ochish", noTg: "Telegram o'rnatilmagan — havola nusxalandi",
   version: v => `Versiya ${v}`, logout: "Chiqish", logoutQ: "Chiqasizmi? Tiklash kodisiz bu akkauntga qaytib bo'lmaydi.",
   err: "Nimadir xato ketdi. Qaytadan urinib ko'ring", net: "Internet yo'q", retry: "Qayta urinish", back: "Orqaga", ok: "Yaxshi", no: "Yo'q", yes: "Ha", close: "Yopish", min: "daq", h: "soat", sum: "so'm", free: "bepul",
+  allSubs: "Hammasi", subsTitle: "Nima qilasiz", subsSub: "Mos keladiganlarning hammasini belgilang — filtrlarda shu bo'yicha topishadi", subsOwn: "Meniki yo'q",
+  subsOwnPh: "Masalan: soch o'stirish", subsOwnSent: "Administratorga yubordik — ro'yxatga qo'shamiz", catNeed: "Toifani tanlang",
+  pointNeed: "Xaritada nuqta qo'ying — busiz mijozlar sizni topa olmaydi", needPoint: "Xaritada nuqta yo'q: mijozlar sizni «Yaqin» va xaritada ko'rmaydi",
+  needCat: "Toifa va nima qilishingizni tanlang — aks holda filtrlarda yo'qsiz", fix: "Tuzatish",
+  checkin: "Kelganini o'zim belgilayman", checkinSub: "O'chiq — tashrif 24 soatdan keyin o'zi hisoblanadi. «Kelmadi» yoki «kechikdi» ni har doim belgilash mumkin.",
+  trustTitle: "Ishonchliligim", trustSub: "Uni muassasalar ko'radi. Minuslar 90 kundan keyin o'chadi.", trustNone: "Minuslar yo'q — shunday davom eting",
+  trustLow: "70% dan past: faqat bitta yozilish mumkin", trustVeryLow: "50% dan past: har bir yozilishni muassasa tasdiqlaydi",
+  trustBlocked: d => `${d} gacha yozilish yopiq: 30 kunda 3 marta kelmagan`,
+  kind: { visit: "Tashrif", noshow: "Kelmadi", late: "Kechikdi", late_cancel: "Kech bekor qildi", conflict: "Nizo", good: "Hammasi a'lo", came: "Keldi" },
+  dispute: "E'tiroz", disputeQ: "Nima bo'ldi? Administrator tekshiradi va haq bo'lsangiz minusni olib tashlaydi.", disputeSent: "Administratorga yuborildi", disputed: "Tekshiruvda",
+  waitConfirm: "Tasdiqlashni kutmoqda", confirm: "Tasdiqlash", decline: "Rad etish", confirmed: "Tasdiqlandi", declined: "Rad etildi",
+  markTitle: "Tashrif qanday o'tdi?", markText: "Boshqa muassasalar uchun izoh (200 belgigacha)", markTextReq: "Nima bo'lganini qisqa yozing", marked: "Belgilandi",
+  client: "Mijoz", clientTrust: n => `Ishonchlilik ${n}%`, clientNew: "Yangi mijoz", clientNotes: "Muassasalar izohlari", clientCounts: "Tarix",
+  mark: "Belgilash",
   notifTitle: "Eslatma", notifBody: (v, s, t) => `Bir soatdan keyin: «${v}», ${s}, ${t}`,
 };
 function pl(n, a, b, c) { const m = n % 10, h = n % 100; return m === 1 && h !== 11 ? a : m >= 2 && m <= 4 && (h < 12 || h > 14) ? b : c; }
 
-export const CATS = ["barber", "beauty", "nails", "auto", "health", "edu", "sport", "other"];
-export const CAT_NAMES = {
-  ru: { barber: "Барбершоп", beauty: "Салон красоты", nails: "Маникюр", auto: "Авто", health: "Здоровье", edu: "Обучение", sport: "Спорт", other: "Другое" },
-  uz: { barber: "Sartaroshxona", beauty: "Go'zallik saloni", nails: "Manikyur", auto: "Avto", health: "Salomatlik", edu: "Ta'lim", sport: "Sport", other: "Boshqa" },
-};
-export const CAT_ICON = { barber: "scissors", beauty: "star", nails: "feather", auto: "truck", health: "heart", edu: "book-open", sport: "activity", other: "grid" };
+import { CATS, CAT_NAMES } from "./cats";
+export { CATS, CAT_NAMES };
+export const CAT_ICON = { beauty: "scissors", spa: "droplet", health: "heart", food: "coffee", auto: "truck", sport: "activity", edu: "book-open", fun: "smile", home: "tool", pets: "github",
+  barber: "scissors", nails: "scissors" };
 export const WD = { ru: ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"], uz: ["Ya", "Du", "Se", "Ch", "Pa", "Ju", "Sh"] };
 export const MONTHS = { ru: ["янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"], uz: ["yan", "fev", "mar", "apr", "may", "iyn", "iyl", "avg", "sen", "okt", "noy", "dek"] };
 export const TX = { ru, uz };

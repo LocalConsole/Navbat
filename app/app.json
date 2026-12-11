@@ -3,14 +3,14 @@
     "name": "Navbat",
     "slug": "navbat-app",
     "scheme": "navbat",
-    "version": "1.0.0",
+    "version": "1.0.4",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
-    "backgroundColor": "#F2F2F0",
+    "backgroundColor": "#F4F5F9",
     "android": {
       "package": "uz.navbat.app",
-      "versionCode": 1,
+      "versionCode": 5,
       "adaptiveIcon": {
         "backgroundColor": "#EA580C",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -81,9 +81,9 @@
         {
           "image": "./assets/splash-icon.png",
           "imageWidth": 150,
-          "backgroundColor": "#F2F2F0",
+          "backgroundColor": "#F4F5F9",
           "dark": {
-            "backgroundColor": "#12100E"
+            "backgroundColor": "#0B0D12"
           }
         }
       ],

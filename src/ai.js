@@ -1,7 +1,7 @@
 // Understanding free text. Always rules first (free, instant); AI only when rules found nothing.
 // AI chain: Gemini (AI_KEY) → Groq (GROQ_KEY) → Cloudflare Workers AI (binding AI). Any of them may be
 // missing or down: then the function returns null and the bot falls back to buttons. Never throws.
-import { CATS } from "./texts.js";
+import { CATS, guessCat, SUBS } from "./cats.js";
 import { addDays, parseTime, fmtMin } from "./time.js";
 import { log } from "./log.js";
 
@@ -56,21 +56,13 @@ export async function askJSON(env, sys, user) {
 }
 
 // ---------- "барбер завтра в 18:00" → {category, words, date, time}
-const KEYS = {
-  barber: /барбер|барбершоп|стрижк|подстри|парикмах|бород|sartarosh|barber|soch/i,
-  beauty: /салон|красот|бров|ресниц|макияж|визаж|косметолог|go'?zallik|salon|beauty|qosh|kiprik/i,
-  nails: /маникюр|педикюр|ногт|nail|manikyur|pedikyur|tirnoq/i,
-  auto: /авто|мойк|шиномон|машин|(?<!\p{L})сто(?!\p{L})|avto|moyka|mashina|car wash/iu,
-  health: /врач|доктор|стомат|зуб|клиник|массаж|shifokor|doktor|stomatolog|tish|klinika|massaj/i,
-  edu: /курс|репетит|урок|учител|обучен|kurs|repetitor|dars|o'qituvchi|ta'lim/i,
-  sport: /спорт|фитнес|трениров|(?<!\p{L})зал(?!\p{L})|бассейн|sport|fitnes|mashg'ulot|\bzal\b/iu,
-};
+// every keyword of every subcategory (the category itself is found by cats.guessCat)
+const KEYS = Object.fromEntries(Object.values(SUBS).flat().map(x => [x.k, x.kw]));
 const STOP = /^(в|на|к|ко|до|и|я|хочу|хочу|запиши|записаться|записать|меня|мне|можно|сегодня|завтра|послезавтра|утром|вечером|днём|днем|часов|час|ga|da|ertaga|bugun|indinga|soat|men|yozil|yozilmoqchiman|yozib|qo'y|ber|kerak|uchun)$/i;
 
 export function parseIntentRules(text, today) {
   const s = String(text).toLowerCase();
-  let category = null;
-  for (const [cat, re] of Object.entries(KEYS)) if (re.test(s)) { category = cat; break; }
+  const g = guessCat(s), category = g.category, sub = g.subs[0] || null;
   let date = null;
   if (/послезавтра|indinga/.test(s)) date = addDays(today, 2);
   else if (/завтра|ertaga/.test(s)) date = addDays(today, 1);
@@ -80,7 +72,7 @@ export function parseIntentRules(text, today) {
   if (time && /вечер|kechqurun/.test(s) && +time.slice(0, 2) < 12) time = fmtMin(parseTime(time) + 720);
   const words = s.replace(/[^\p{L}\p{N}' ]+/gu, " ").split(/\s+/)
     .filter(w => w.length >= 2 && !STOP.test(w) && !/^\d+$/.test(w) && !Object.values(KEYS).some(re => re.test(w)));
-  return { category, words, date, time };
+  return { category, sub, words, date, time };
 }
 
 export async function parseIntent(env, text, today) {
@@ -93,7 +85,7 @@ Return JSON {"category": one of ${JSON.stringify(CATS)} or null, "name": venue n
 "date": "YYYY-MM-DD" or null, "time": "HH:MM" or null}. Only what the user actually said.`, String(text).slice(0, 300));
   if (!ai) return r;
   return {
-    category: CATS.includes(ai.category) ? ai.category : null,
+    category: CATS.includes(ai.category) ? ai.category : null, sub: null,
     words: ai.name ? String(ai.name).toLowerCase().split(/\s+/).slice(0, 4) : r.words,
     date: /^\d{4}-\d{2}-\d{2}$/.test(ai.date || "") && ai.date >= today && ai.date <= addDays(today, 60) ? ai.date : null,
     time: parseTime(ai.time || "") != null ? fmtMin(parseTime(ai.time)) : null,
@@ -150,7 +142,8 @@ export async function parseStep(env, kind, text) {
     return a != null && /^[0-6]*$/.test(a) ? [...new Set(a)].join("") : null;
   }
   if (kind === "category") {
-    for (const [cat, re] of Object.entries(KEYS)) if (re.test(s)) return cat;
+    const g = guessCat(s);
+    if (g.category) return g.category;
     const a = await ask1(env, `one of ${JSON.stringify(CATS)}`, s);
     return CATS.includes(a) ? a : null;
   }
@@ -176,7 +169,9 @@ Only what the owner actually wrote. "50к" = 50000, "полчаса" = 30.`, Str
   const { parseTime } = await import("./time.js");
   const out = {};
   if (r.name && String(r.name).trim().length >= 2) out.name = String(r.name).trim().slice(0, 60);
-  if (CATS.includes(r.category)) out.category = r.category;
+  const g = guessCat(text);
+  if (CATS.includes(r.category)) out.category = r.category; else if (g.category) out.category = g.category;
+  if (out.category && out.category === g.category && g.subs.length) out.subs = g.subs;
   if (r.city) out.city = String(r.city).trim().slice(0, 40);
   if (r.address) out.address = String(r.address).trim().slice(0, 110);
   if (r.phone && normPhone(r.phone)) out.phone = normPhone(r.phone);

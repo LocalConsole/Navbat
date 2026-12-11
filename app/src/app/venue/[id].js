@@ -1,12 +1,15 @@
 // A venue: info, hours, map, services (→ booking), reviews, complaint.
 import React, { useEffect, useState } from "react";
-import { Linking, Share, View } from "react-native";
+import { Share, View } from "react-native";
+import { openOut, openTel } from "../../lib/links";
 import { router, useLocalSearchParams } from "expo-router";
 import { useApp } from "../../lib/store";
 import { useTheme } from "../../lib/theme";
 import { api } from "../../lib/api";
 import * as db from "../../lib/db";
-import { CAT_ICON, CAT_NAMES, WD } from "../../lib/i18n";
+import { WD } from "../../lib/i18n";
+import { catName, subNames } from "../../lib/cats";
+import { CatIcon } from "../../components/ui";
 import { dur, hm, money, wdOf, todayLocal } from "../../lib/fmt";
 import { Avatar, Badge, Btn, Card, Empty, H1, Icon, Label, Press, Screen, Sheet, Stars, TopBar, Txt, Star } from "../../components/ui";
 import { Appear, Pop } from "../../components/motion";
@@ -16,7 +19,7 @@ export const mapLink = v => v.lat != null ? `https://yandex.uz/maps/?pt=${v.lng}
 
 export default function Venue() {
   const { id } = useLocalSearchParams();
-  const { T, lang, catalog, owner, act, toast } = useApp();
+  const { T, lang, catalog, owner, act, toast } = useApp(); const { allCats } = useApp();
   const c = useTheme();
   const [v, setV] = useState(catalog[id] || null);
   const [reviews, setReviews] = useState(() => db.get("rev:" + id, null));
@@ -45,38 +48,42 @@ export default function Venue() {
         <Appear delay={60} style={{ flex: 1 }}>
           <H1 style={{ fontSize: 23, lineHeight: 28 }} numberOfLines={4}>{v.name}</H1>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6, flexWrap: "wrap" }}>
-            <Icon name={CAT_ICON[v.category]} size={14} color={c.mu} /><Txt size={14} mu>{CAT_NAMES[lang][v.category]}</Txt>
-            {v.ratingN ? <><Txt mu>·</Txt><Star size={15} /><Txt w="b" size={14} color={c.star}>{v.rating.toFixed(1)}</Txt><Txt size={14} mu>({T.reviewsN(v.ratingN)})</Txt></> : null}
+            <CatIcon k={v.category} size={24} icon={14} /><Txt w="s" size={14} color={c.ink}>{catName(lang, v.category, allCats)}</Txt>
+            {v.ratingN ? <><Txt mu>·</Txt><Star size={15} /><Txt w="b" size={14} color={c.ink}>{v.rating.toFixed(1)}</Txt><Txt size={14} mu>({T.reviewsN(v.ratingN)})</Txt></> : null}
           </View>
         </Appear>
       </View>
+      {subNames(lang, v.category, v.subs, allCats).length ? <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 14 }}>
+        {subNames(lang, v.category, v.subs, allCats).map(n => <View key={n} style={{ backgroundColor: c.card2, borderRadius: 99, paddingHorizontal: 11, paddingVertical: 6, borderWidth: 1, borderColor: c.line }}><Txt w="m" size={13}>{n}</Txt></View>)}
+      </View> : null}
       {v.description ? <Txt size={15.5} style={{ marginTop: 16, lineHeight: 23 }}>{v.description}</Txt> : null}
 
       <Appear delay={140}><Card style={{ marginTop: 18, gap: 2 }} pad={6}>
-        {v.address || v.city ? <InfoRow icon="map-pin" text={[v.city, v.address].filter(Boolean).join(", ")} action={T.route} onPress={() => Linking.openURL(mapLink(v))} /> : null}
-        {v.phone ? <InfoRow icon="phone" text={v.phone} action={T.call} onPress={() => Linking.openURL("tel:" + v.phone.replace(/[^\d+]/g, ""))} /> : null}
+        {v.address || v.city ? <InfoRow icon="map-pin" text={[v.city, v.address].filter(Boolean).join(", ")} action={T.route} onPress={() => openOut(mapLink(v), { toast, T })} /> : null}
+        {v.phone ? <InfoRow icon="phone" text={v.phone} action={T.call} onPress={() => openTel(v.phone, { toast, T })} /> : null}
         <View style={{ flexDirection: "row", gap: 14, padding: 12 }}>
-          <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: c.soft, alignItems: "center", justifyContent: "center" }}><Icon name="clock" size={17} color={c.or} /></View>
+          <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: c.soft, alignItems: "center", justifyContent: "center" }}><Icon name="clock" size={17} color={c.orT} /></View>
           <View style={{ flex: 1, gap: 4 }}>
             {order.map(d => (
               <View key={d} style={{ flexDirection: "row", justifyContent: "space-between" }}>
-                <Txt size={14.5} w={d === today ? "b" : "r"} color={d === today ? c.or : c.mu}>{WD[lang][d]}</Txt>
-                <Txt size={14.5} w={d === today ? "b" : "r"} color={d === today ? c.or : v.week[d] ? c.ink : c.mu}>{v.week[d] ? `${hm(v.week[d][0])}–${hm(v.week[d][1] === 1440 ? 1439 : v.week[d][1])}` : T.off}</Txt>
+                <Txt size={14.5} w={d === today ? "b" : "r"} color={d === today ? c.orT : c.mu}>{WD[lang][d]}</Txt>
+                <Txt size={14.5} w={d === today ? "b" : "r"} color={d === today ? c.orT : v.week[d] ? c.ink : c.mu}>{v.week[d] ? `${hm(v.week[d][0])}–${hm(v.week[d][1] === 1440 ? 1439 : v.week[d][1])}` : T.off}</Txt>
               </View>
             ))}
           </View>
         </View>
       </Card></Appear>
-      {v.lat != null ? <View style={{ marginTop: 12 }}><MapView height={170} points={[{ id: v.id, lat: v.lat, lng: v.lng }]} center={[v.lat, v.lng]} zoom={15} onSelect={() => Linking.openURL(mapLink(v))} /></View> : null}
+      {v.lat != null ? <View style={{ marginTop: 12 }}><MapView height={200} points={[{ id: v.id, lat: v.lat, lng: v.lng }]} center={[v.lat, v.lng]} zoom={15} autoMe /></View> : null}
 
-      <Label>{T.services}</Label>
+      <Label>{v.tables?.length ? T.tableBook : T.services}</Label>
+      {v.tables?.length ? <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 10, marginLeft: 2 }}><Icon name="users" size={15} color={c.mu} /><Txt size={14} mu>{T.tablesInfo(v.tables.length, Math.max(...v.tables))}</Txt></View> : null}
       {v.onCheck ? <Card><Txt mu>{T.onCheck}</Txt></Card> : !v.active ? <Card><Txt mu>{T.paused}</Txt></Card> : (
         <View style={{ gap: 8 }}>
           {v.services.map((s, i) => (
             <Appear key={s.id} i={i} delay={200}><Card pad={15} onPress={() => router.push({ pathname: "/book", params: { v: v.id, s: s.id } })} style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
               <View style={{ flex: 1 }}><Txt w="s" size={16}>{s.name}</Txt><Txt size={13.5} mu style={{ marginTop: 2 }}>{dur(s.duration, T)}</Txt></View>
               <Txt w="b" size={15.5}>{money(s.price, T)}</Txt>
-              <View style={{ width: 32, height: 32, borderRadius: 11, backgroundColor: c.or, alignItems: "center", justifyContent: "center" }}><Icon name="plus" size={18} color="#fff" /></View>
+              <View style={{ width: 32, height: 32, borderRadius: 11, backgroundColor: c.or, alignItems: "center", justifyContent: "center" }}><Icon name="plus" size={18} color={c.onOr} /></View>
             </Card></Appear>
           ))}
         </View>
@@ -103,9 +110,9 @@ function InfoRow({ icon, text, action, onPress }) {
   const c = useTheme();
   return (
     <Press onPress={onPress} style={{ flexDirection: "row", alignItems: "center", gap: 14, padding: 12 }}>
-      <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: c.soft, alignItems: "center", justifyContent: "center" }}><Icon name={icon} size={17} color={c.or} /></View>
+      <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: c.soft, alignItems: "center", justifyContent: "center" }}><Icon name={icon} size={17} color={c.orT} /></View>
       <Txt size={15} style={{ flex: 1 }}>{text}</Txt>
-      <Txt w="s" size={13.5} color={c.or}>{action}</Txt>
+      <Txt w="s" size={13.5} color={c.orT}>{action}</Txt>
     </Press>
   );
 }

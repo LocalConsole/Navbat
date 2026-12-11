@@ -45,7 +45,7 @@ function usePulse() {
 export function Bone({ w = "100%", h = 14, r = 8, style }) {
   const c = useTheme();
   const o = usePulse();
-  return <Animated.View style={[{ width: w, height: h, borderRadius: r, backgroundColor: c.dark ? "#2A2622" : "#E7E4DF", opacity: o }, style]} />;
+  return <Animated.View style={[{ width: w, height: h, borderRadius: r, backgroundColor: c.dark ? c.card2 : c.seg, opacity: o }, style]} />;
 }
 // A list-row skeleton shaped like the real venue card, so nothing jumps when data lands.
 export function CardBone() {
